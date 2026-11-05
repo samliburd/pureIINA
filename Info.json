@@ -5,8 +5,8 @@
   "description": "Description here",
   "author": {
     "name": "pureIINA",
-    "email": "developers@iina.io",
-    "url": "https://iina.io"
+    "email": "",
+    "url": ""
   },
   "entry": "dist/index.js",
   "permissions": [
