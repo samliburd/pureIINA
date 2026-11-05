@@ -1,8 +1,8 @@
 {
-  "name": "iinatools",
-  "identifier": "com.iinatools.plugin",
+  "name": "pureIINA",
+  "identifier": "com.pureiina.io",
   "version": "1.0.0",
-  "description": "Description here",
+  "description": "Interactive video crop, trim, tone-map, and export plugin for IINA (homage to pureMPV)",
   "author": {
     "name": "pureIINA",
     "email": "",
@@ -17,7 +17,7 @@
     "file-system"
   ],
   "sidebarTab": {
-    "name": "iinatools"
+    "name": "pureIINA"
   },
   "allowedDomains": ["*"],
   "preferencesPage": "preferences.html",
