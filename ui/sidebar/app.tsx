@@ -11,6 +11,8 @@ import {
   IPCSetCodecMessage,
   VideoCodec,
   IPCSetTLSVerifyMessage,
+  IPCUpdateMessage,
+  IPCSeekMessage,
 } from '../../src/types';
 
 const App = () => {
@@ -26,6 +28,9 @@ const App = () => {
   } | null>(null);
   const [useCrop, setUseCrop] = useState(false);
   const [showHud, setShowHud] = useState(false);
+  const [previewCrop, setPreviewCrop] = useState(false);
+  const [previewLoop, setPreviewLoop] = useState(false);
+  const [selectedAspect, setSelectedAspect] = useState('');
   const [isPaused, setIsPaused] = useState(true);
   const [cropString, setCropString] = useState('');
   const [ffmpegPath, setFFMPEGPath] = useState('');
@@ -65,6 +70,12 @@ const App = () => {
         setUseCrop(data.useCrop);
         setCropString(data.cropString);
         setShowHud(data.showHud);
+        if (data.previewCrop !== undefined) {
+          setPreviewCrop(data.previewCrop);
+        }
+        if (data.previewLoop !== undefined) {
+          setPreviewLoop(data.previewLoop);
+        }
         if (data.ffmpegPath) {
           setFFMPEGPath(data.ffmpegPath);
         }
@@ -86,6 +97,9 @@ const App = () => {
         if (data.cropBox) {
           const cropStr = `${data.cropBox.width}:${data.cropBox.height}:${data.cropBox.x}:${data.cropBox.y}`;
           setCropString(cropStr);
+        } else {
+          setCropString('');
+          setSelectedAspect('');
         }
       });
       window.iina.onMessage(
@@ -111,7 +125,7 @@ const App = () => {
       );
       window.iina.onMessage(
         'video-update',
-        (data: { videoWidth: number; videoHeight: number; videoFrame?: { x: number; y: number; width: number; height: number }; scale?: number; offsetX?: number; offsetY?: number; isPaused?: boolean; inputFileUrl?: string }) => {
+        (data: IPCUpdateMessage) => {
           if (data.videoWidth > 0 && data.videoHeight > 0) {
             setVideoDimensions({
               width: data.videoWidth,
@@ -127,11 +141,23 @@ const App = () => {
           if (data.offsetX !== undefined && data.offsetY !== undefined) {
             setVideoOffset({ x: data.offsetX, y: data.offsetY });
           }
+          if (data.useCrop !== undefined) {
+            setUseCrop(data.useCrop);
+          }
+          if (data.showHud !== undefined) {
+            setShowHud(data.showHud);
+          }
           if (data.isPaused !== undefined) {
             setIsPaused(data.isPaused);
           }
           if (data.inputFileUrl !== undefined) {
             setInputFileUrl(data.inputFileUrl);
+          }
+          if (data.previewCrop !== undefined) {
+            setPreviewCrop(data.previewCrop);
+          }
+          if (data.previewLoop !== undefined) {
+            setPreviewLoop(data.previewLoop);
           }
         }
       );
@@ -166,10 +192,115 @@ const App = () => {
     }
   };
 
+  const handleSeek = (seconds: number) => {
+    if (window.iina) {
+      const payload: IPCSeekMessage = { seconds };
+      window.iina.postMessage('seek', payload);
+    }
+  };
+
+  const handleTogglePreviewLoop = () => {
+    if (window.iina) {
+      window.iina.postMessage('toggle-preview-loop', {});
+    }
+  };
+
   const handleToggleCrop = () => {
     if (window.iina) {
       window.iina.postMessage('toggle-crop', {});
-      setUseCrop(!useCrop);
+      const nextUseCrop = !useCrop;
+      setUseCrop(nextUseCrop);
+      if (!nextUseCrop) {
+        setPreviewCrop(false);
+      }
+    }
+  };
+
+  const handleTogglePreviewCrop = () => {
+    if (window.iina) {
+      window.iina.postMessage('toggle-preview-crop', {});
+      setPreviewCrop(!previewCrop);
+    }
+  };
+
+  const postCropBox = (w: number, h: number, x: number, y: number) => {
+    if (!videoDimensions) return;
+    const toEvenFloor = (val: number) => Math.max(2, Math.floor(val / 2) * 2);
+    const evenX = Math.max(0, Math.min(Math.round(x / 2) * 2, videoDimensions.width - 2));
+    const evenY = Math.max(0, Math.min(Math.round(y / 2) * 2, videoDimensions.height - 2));
+    const evenW = Math.min(toEvenFloor(w), Math.floor((videoDimensions.width - evenX) / 2) * 2);
+    const evenH = Math.min(toEvenFloor(h), Math.floor((videoDimensions.height - evenY) / 2) * 2);
+    const newCropString = `${evenW}:${evenH}:${evenX}:${evenY}`;
+    setCropString(newCropString);
+    if (window.iina) {
+      const payload: IPCSetCropStringMessage = { cropString: newCropString };
+      window.iina.postMessage('set-crop-string', payload);
+    }
+  };
+
+  const applyAspectRatio = (targetRatio: number, keepTopLeft: boolean) => {
+    if (!videoDimensions || targetRatio <= 0) return;
+
+    if (keepTopLeft && isCropValid) {
+      const maxW = videoDimensions.width - cropX;
+      const maxH = videoDimensions.height - cropY;
+      let newW = targetRatio === 1 ? Math.max(cropW, cropH) : Math.max(cropW, cropH * targetRatio);
+      let newH = newW / targetRatio;
+
+      if (newW > maxW) {
+        newW = maxW;
+        newH = newW / targetRatio;
+      }
+      if (newH > maxH) {
+        newH = maxH;
+        newW = newH * targetRatio;
+      }
+      postCropBox(newW, newH, cropX, cropY);
+      return;
+    }
+
+    const videoRatio = videoDimensions.width / videoDimensions.height;
+    let newW = videoDimensions.width;
+    let newH = videoDimensions.height;
+    if (videoRatio > targetRatio) {
+      newW = videoDimensions.height * targetRatio;
+    } else {
+      newH = videoDimensions.width / targetRatio;
+    }
+    const newX = (videoDimensions.width - newW) / 2;
+    const newY = (videoDimensions.height - newH) / 2;
+    postCropBox(newW, newH, newX, newY);
+  };
+
+  const handleSquareCrop = () => {
+    setSelectedAspect('1:1');
+    applyAspectRatio(1, true);
+  };
+
+  const handleOriginalAspectCrop = () => {
+    if (!videoDimensions) return;
+    setSelectedAspect('');
+    applyAspectRatio(videoDimensions.width / videoDimensions.height, true);
+  };
+
+  const handleResetCrop = () => {
+    setCropString('');
+    setSelectedAspect('');
+    setPreviewCrop(false);
+    if (window.iina) {
+      window.iina.postMessage('reset-crop', {});
+    }
+  };
+
+  const handleAspectSelect = (e: ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value;
+    setSelectedAspect(value);
+    if (!value) return;
+    const [numStr, denStr] = value.split(':');
+    const num = parseFloat(numStr);
+    const den = parseFloat(denStr);
+    if (num > 0 && den > 0) {
+      applyAspectRatio(num / den, isCropValid);
     }
   };
 
@@ -301,11 +432,43 @@ const App = () => {
           </button>
           <span>{endTime}</span>
         </div>
-        <div className="time-row" style={{ marginTop: '8px', justifyContent: 'center' }}>
-          <button onClick={handleTogglePause} className="action-btn" style={{ width: '100%' }}>
+        <div className="time-row playback-row">
+          <button
+            type="button"
+            onClick={() => handleSeek(-1)}
+            className="action-btn seek-btn"
+            aria-label="Go back 1 second"
+            title="Go back 1 second"
+          >
+            -1s
+          </button>
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            className="action-btn play-btn"
+          >
             {isPaused ? 'Play' : 'Pause'}
           </button>
+          <button
+            type="button"
+            onClick={() => handleSeek(1)}
+            className="action-btn seek-btn"
+            aria-label="Go forward 1 second"
+            title="Go forward 1 second"
+          >
+            +1s
+          </button>
         </div>
+        <button
+          type="button"
+          onClick={handleTogglePreviewLoop}
+          aria-pressed={previewLoop}
+          disabled={endTime === '-' || startTime === endTime}
+          className={`preview-loop-btn ${previewLoop ? 'primary-btn' : 'action-btn'}`}
+          title="Loop playback between the selected start and end times"
+        >
+          {previewLoop ? 'Preview Loop: ON' : 'Preview Loop: OFF'}
+        </button>
       </div>
 
       <div className="input-group">
@@ -321,8 +484,9 @@ const App = () => {
       </div>
 
       <div className="input-group">
-        <label>Video Codec</label>
+        <label htmlFor="codec-select">Video Codec</label>
         <select
+          id="codec-select"
           value={codec}
           onChange={handleCodecChange}
           className="text-input select-input"
@@ -473,6 +637,54 @@ const App = () => {
             <span className="slider-val">{cropY}</span>
           </div>
         </div>
+        <div className="button-row crop-actions">
+          <button
+            onClick={handleSquareCrop}
+            disabled={!videoDimensions || !isCropValid}
+            className="action-btn"
+            title="Set crop box to a square using the largest dimension, keeping top-left corner"
+          >
+            Square
+          </button>
+          <button
+            onClick={handleOriginalAspectCrop}
+            disabled={!videoDimensions || !isCropValid}
+            className="action-btn"
+            title="Set crop box to original video aspect ratio, keeping top-left corner"
+          >
+            Orig Ratio
+          </button>
+          <button
+            onClick={handleResetCrop}
+            disabled={!videoDimensions}
+            className="action-btn"
+            title="Reset crop box"
+          >
+            Reset
+          </button>
+        </div>
+        <select
+          id="aspect-select"
+          value={selectedAspect}
+          onChange={handleAspectSelect}
+          disabled={!videoDimensions}
+          className="text-input select-input"
+          aria-label="Common Aspect Ratios"
+        >
+          <option value="">Aspect Ratio...</option>
+          {['4:3', '5:4', '16:9', '16:10', '1:1', '3:2', '2.21:1', '2.35:1', '2.39:1'].map((ratio) => (
+            <option key={ratio} value={ratio}>
+              {ratio}
+            </option>
+          ))}
+        </select>
+        <button
+          onClick={handleTogglePreviewCrop}
+          disabled={!isCropValid}
+          className={previewCrop ? 'primary-btn' : 'action-btn'}
+        >
+          {previewCrop ? 'Preview Crop: ON' : 'Preview Crop: OFF'}
+        </button>
         </div>
       )}
       <div className="button-group">

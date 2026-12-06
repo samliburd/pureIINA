@@ -12,6 +12,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+ 
+
 
   h2 {
     margin: 0;
@@ -40,6 +42,28 @@ body {
         font-size: 14px;
         width: 60%;
       }
+    }
+
+    .playback-row {
+      gap: 8px;
+      margin-top: 2px;
+
+      .seek-btn,
+      .play-btn {
+        flex: 1;
+        padding: 5px 8px;
+        font-size: 12.5px;
+      }
+
+      .play-btn {
+        font-weight: 600;
+      }
+    }
+
+    .preview-loop-btn {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 13px;
     }
   }
 }
@@ -172,20 +196,122 @@ body {
       margin: 0;
     }
   }
-
-  .select-input, select.text-input {
+  .select-input,
+  select.text-input {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
     cursor: pointer;
-    -webkit-appearance: none;
-    appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23cccccc%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 12px;
-    padding-right: 28px;
 
-    option {
-      background-color: #222;
-      color: #eee;
+    &:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  @supports (appearance: base-select) {
+    .select-input,
+    .select-input::picker(select) {
+      appearance: base-select;
+    }
+
+    .select-input {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.3;
+
+      &:open {
+        border-color: #ff4081;
+        background-color: rgba(0, 0, 0, 0.3);
+      }
+
+      &::picker-icon {
+        color: #ccc;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        &::picker-icon {
+          transition:
+            transform 0.2s ease,
+            color 0.2s ease;
+        }
+      }
+
+      &:open::picker-icon {
+        transform: rotate(180deg);
+        color: #ff4081;
+      }
+
+      &::picker(select) {
+        background-color: #1e1e22;
+        color: #eee;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 4px;
+        margin-block-start: 4px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        min-inline-size: anchor-size(inline-size);
+      }
+
+      option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 4px;
+        background-color: transparent;
+        color: #eee;
+        font-size: 13px;
+        cursor: pointer;
+
+        @media (prefers-reduced-motion: no-preference) {
+          transition:
+            background-color 0.15s ease,
+            color 0.15s ease;
+        }
+
+        &:hover,
+        &:focus {
+          background-color: rgba(255, 255, 255, 0.12);
+          color: #fff;
+        }
+
+        &:checked {
+          background-color: rgba(255, 64, 129, 0.22);
+          color: #fff;
+          font-weight: 600;
+        }
+
+        &::checkmark {
+          color: #ff4081;
+          font-size: 12px;
+        }
+      }
+    }
+  }
+
+  @supports not (appearance: base-select) {
+    .select-input,
+    select.text-input {
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23cccccc%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px;
+      padding-right: 28px;
+
+      option {
+        background-color: #222;
+        color: #eee;
+      }
     }
   }
 
@@ -196,12 +322,45 @@ body {
       }
     }
 
-    .select-input, select.text-input {
-      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23333333%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E");
+    @supports (appearance: base-select) {
+      .select-input {
+        &::picker(select) {
+          background-color: #ffffff;
+          color: #222;
+          border-color: rgba(0, 0, 0, 0.18);
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+        }
 
-      option {
-        background-color: #fff;
-        color: #222;
+        option {
+          color: #222;
+
+          &:hover,
+          &:focus {
+            background-color: rgba(0, 0, 0, 0.06);
+            color: #111;
+          }
+
+          &:checked {
+            background-color: rgba(255, 64, 129, 0.14);
+            color: #111;
+          }
+
+          &::checkmark {
+            color: #d81b60;
+          }
+        }
+      }
+    }
+
+    @supports not (appearance: base-select) {
+      .select-input,
+      select.text-input {
+        background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23333333%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E");
+
+        option {
+          background-color: #fff;
+          color: #222;
+        }
       }
     }
   }
@@ -274,6 +433,19 @@ body {
     button {
       flex: 1;
     }
+  }
+}
+
+.input-group .crop-actions {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+
+  button {
+    flex: 1;
+    padding: 8px 6px;
+    font-size: 12px;
   }
 }
 

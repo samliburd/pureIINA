@@ -159,7 +159,8 @@
   <ul>
     <li><strong>Set Start</strong>: Captures the player's current playback position as the starting timestamp (<code>HH:MM:SS.mmm</code>).</li>
     <li><strong>Set End</strong>: Captures the player's current playback position as the concluding timestamp.</li>
-    <li><strong>Play / Pause</strong>: Controls playback directly from the sidebar.</li>
+    <li><strong>-1s / Play &amp; Pause / +1s</strong>: Step backward or forward by 1 second, or toggle playback directly from the sidebar.</li>
+    <li><strong>Preview Loop: ON / OFF</strong>: Loops playback between your chosen start and end times so you can verify your trim boundaries before exporting.</li>
     <li><strong>Output Filename</strong>: Enter a custom name for the exported video. Defaults to <code>&lt;videoname&gt;.output.mp4</code>.</li>
   </ul>
 
@@ -168,9 +169,13 @@
     Crop any video visually with instant on-screen feedback:
   </p>
   <ul>
-    <li><strong>Crop Mode: ON / OFF</strong>: Activates the non-blocking HUD canvas directly over the video player.</li>
+    <li><strong>Crop Mode: ON / OFF</strong>: Activates the interactive HUD canvas directly over the video player (also available via <strong>Plugins &gt; pureIINA &gt; Toggle Crop Mode</strong>).</li>
+    <li><strong>Click &amp; Drag Selection</strong>: Click and drag directly over the video area to draw a crop box in real time.</li>
     <li><strong>Crop Format</strong>: Defined as <code>Width:Height:X:Y</code> in video pixel space (e.g., <code>1280:720:0:0</code>).</li>
     <li><strong>X / Y Offset Sliders</strong>: Adjust horizontal and vertical placement in real-time. Sliders are bounded to prevent cropping outside video dimensions.</li>
+    <li><strong>Square / Orig Ratio / Reset</strong>: Convert the current box to a square (using its largest dimension) or the video's original aspect ratio while keeping the top-left corner fixed, or clear the crop.</li>
+    <li><strong>Aspect Ratio Dropdown</strong>: Snap to common aspect ratios (<code>4:3</code>, <code>5:4</code>, <code>16:9</code>, <code>16:10</code>, <code>1:1</code>, <code>3:2</code>, <code>2.21:1</code>, <code>2.35:1</code>, <code>2.39:1</code>).</li>
+    <li><strong>Preview Crop</strong>: Masks the area outside the crop box with black bars so you can preview the framed output while continuing to adjust the box.</li>
     <li><strong>Even-Integer Normalization</strong>: All crop dimensions and coordinates are automatically rounded to the nearest even number (divisible by 2). This ensures strict compliance with standard <code>yuv420p</code> chroma subsampling.</li>
   </ul>
 

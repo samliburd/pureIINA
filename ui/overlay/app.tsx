@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
+
+const roundEven = (val: number): number => Math.round(val / 2) * 2;
 
 const App: React.FC = () => {
     const [videoFrame, setVideoFrame] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -7,36 +9,111 @@ const App: React.FC = () => {
     const [videoScale, setVideoScale] = useState<number>(1);
     const [offsetX, setOffsetX] = useState<number>(0);
     const [offsetY, setOffsetY] = useState<number>(0);
+    const [showHud, setShowHud] = useState<boolean>(false);
+    const [previewCrop, setPreviewCrop] = useState<boolean>(false);
     const [cropBox, setCropBox] = useState<{ width: number; height: number; x: number; y: number } | null>(null);
+
+    const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+    const [draftBox, setDraftBox] = useState<{ width: number; height: number; x: number; y: number } | null>(null);
 
     useEffect(() => {
         if (window.iina) {
-            window.iina.onMessage("video-update", (data: IPCUpdateMessage & { videoWidth?: number, videoHeight?: number }) => {
+            window.iina.onMessage("video-update", (data: IPCUpdateMessage & { videoWidth?: number; videoHeight?: number }) => {
                 if (data.videoFrame) setVideoFrame(data.videoFrame);
                 if (data.scale !== undefined) setVideoScale(data.scale);
                 if (data.offsetX !== undefined) setOffsetX(data.offsetX);
                 if (data.offsetY !== undefined) setOffsetY(data.offsetY);
+                if (data.showHud !== undefined) setShowHud(data.showHud);
+                if (data.previewCrop !== undefined) setPreviewCrop(data.previewCrop);
                 if (data.videoWidth && data.videoHeight) setVideoDimensions({ width: data.videoWidth, height: data.videoHeight });
             });
 
             window.iina.onMessage("crop-update", (data: IPCCropUpdateMessage) => {
                 setCropBox(data.cropBox);
             });
+
+            window.iina.postMessage("overlay-ready", {});
         }
     }, []);
 
+    const safeScale = videoScale || 1;
+    const displayWidth = videoDimensions.width / safeScale;
+    const displayHeight = videoDimensions.height / safeScale;
+
+    const toVideoBox = (
+        start: { x: number; y: number },
+        current: { x: number; y: number }
+    ): { x: number; y: number; width: number; height: number } => {
+        const clampX = (clientX: number) =>
+            Math.max(0, Math.min(videoDimensions.width, (clientX - offsetX) * safeScale));
+        const clampY = (clientY: number) =>
+            Math.max(0, Math.min(videoDimensions.height, (clientY - offsetY) * safeScale));
+
+        const x1 = clampX(start.x);
+        const y1 = clampY(start.y);
+        const x2 = clampX(current.x);
+        const y2 = clampY(current.y);
+
+        let x = roundEven(Math.min(x1, x2));
+        let y = roundEven(Math.min(y1, y2));
+        let width = roundEven(Math.abs(x2 - x1));
+        let height = roundEven(Math.abs(y2 - y1));
+
+        x = Math.max(0, Math.min(x, videoDimensions.width));
+        y = Math.max(0, Math.min(y, videoDimensions.height));
+        width = Math.max(0, Math.min(width, videoDimensions.width - x));
+        height = Math.max(0, Math.min(height, videoDimensions.height - y));
+
+        return { x, y, width, height };
+    };
+
+    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0 || videoDimensions.width === 0 || videoDimensions.height === 0) return;
+        e.preventDefault();
+        const start = { x: e.clientX, y: e.clientY };
+        dragStartRef.current = start;
+        setDraftBox({ x: 0, y: 0, width: 0, height: 0 });
+
+        const onMouseMove = (moveEvent: MouseEvent) => {
+            if (!dragStartRef.current) return;
+            const nextBox = toVideoBox(dragStartRef.current, { x: moveEvent.clientX, y: moveEvent.clientY });
+            setDraftBox(nextBox);
+        };
+
+        const onMouseUp = (upEvent: MouseEvent) => {
+            window.removeEventListener("mousemove", onMouseMove);
+            window.removeEventListener("mouseup", onMouseUp);
+            if (!dragStartRef.current) return;
+            const finalBox = toVideoBox(dragStartRef.current, { x: upEvent.clientX, y: upEvent.clientY });
+            dragStartRef.current = null;
+            setDraftBox(null);
+
+            if (finalBox.width >= 4 && finalBox.height >= 4) {
+                setCropBox(finalBox);
+                if (window.iina) {
+                    window.iina.postMessage("set-crop-string", {
+                        cropString: `${finalBox.width}:${finalBox.height}:${finalBox.x}:${finalBox.y}`,
+                    });
+                }
+            }
+        };
+
+        window.addEventListener("mousemove", onMouseMove);
+        window.addEventListener("mouseup", onMouseUp);
+    };
+
+    const activeBox = draftBox && draftBox.width > 0 && draftBox.height > 0 ? draftBox : cropBox;
+
     const getBoxStyles = (): React.CSSProperties => {
-        if (!cropBox || cropBox.width === 0 || cropBox.height === 0 || !videoFrame) {
+        if (!activeBox || activeBox.width === 0 || activeBox.height === 0 || !videoFrame) {
             return { display: "none" };
         }
 
-        const safeScale = videoScale || 1;
-        
         // Scale cropBox to display points and offset by letterbox/pillarbox margins
-        const left = offsetX + (cropBox.x / safeScale);
-        const top = offsetY + (cropBox.y / safeScale);
-        const width = cropBox.width / safeScale;
-        const height = cropBox.height / safeScale;
+        const left = offsetX + (activeBox.x / safeScale);
+        const top = offsetY + (activeBox.y / safeScale);
+        const width = activeBox.width / safeScale;
+        const height = activeBox.height / safeScale;
 
         return {
             left: `${left}px`,
@@ -44,15 +121,59 @@ const App: React.FC = () => {
             width: `${width}px`,
             height: `${height}px`,
             position: "absolute" as const,
-            border: "2px solid #ff4081",
-            backgroundColor: "rgba(255, 64, 129, 0.2)",
+            border: previewCrop ? "1px dashed rgba(255, 64, 129, 0.5)" : "2px solid #ff4081",
+            backgroundColor: previewCrop ? "transparent" : "rgba(255, 64, 129, 0.2)",
             pointerEvents: "none",
+            boxSizing: "border-box",
             zIndex: 9999,
         };
     };
 
+    const renderPreviewMasks = () => {
+        if (!previewCrop || !showHud || !activeBox || activeBox.width <= 0 || activeBox.height <= 0 || displayWidth <= 0 || displayHeight <= 0) {
+            return null;
+        }
+
+        const boxLeft = offsetX + activeBox.x / safeScale;
+        const boxTop = offsetY + activeBox.y / safeScale;
+        const boxW = activeBox.width / safeScale;
+        const boxH = activeBox.height / safeScale;
+
+        const maskBase: React.CSSProperties = {
+            position: "absolute",
+            backgroundColor: "#000",
+            pointerEvents: "none",
+            zIndex: 9997,
+        };
+
+        return (
+            <>
+                <div style={{ ...maskBase, left: `${offsetX}px`, top: `${offsetY}px`, width: `${displayWidth}px`, height: `${Math.max(0, boxTop - offsetY)}px` }} />
+                <div style={{ ...maskBase, left: `${offsetX}px`, top: `${boxTop + boxH}px`, width: `${displayWidth}px`, height: `${Math.max(0, offsetY + displayHeight - (boxTop + boxH))}px` }} />
+                <div style={{ ...maskBase, left: `${offsetX}px`, top: `${boxTop}px`, width: `${Math.max(0, boxLeft - offsetX)}px`, height: `${boxH}px` }} />
+                <div style={{ ...maskBase, left: `${boxLeft + boxW}px`, top: `${boxTop}px`, width: `${Math.max(0, offsetX + displayWidth - (boxLeft + boxW))}px`, height: `${boxH}px` }} />
+            </>
+        );
+    };
+
+    const drawSurfaceStyle: React.CSSProperties =
+        showHud && displayWidth > 0 && displayHeight > 0
+            ? {
+                  position: "absolute",
+                  left: `${offsetX}px`,
+                  top: `${offsetY}px`,
+                  width: `${displayWidth}px`,
+                  height: `${displayHeight}px`,
+                  pointerEvents: "auto",
+                  cursor: "crosshair",
+                  zIndex: 9998,
+              }
+            : { display: "none" };
+
     return (
         <div>
+            {renderPreviewMasks()}
+            <div id="drawSurface" data-clickable="true" style={drawSurfaceStyle} onMouseDown={handleMouseDown}></div>
             <div id="cropBox" style={getBoxStyles()}></div>
         </div>
     );

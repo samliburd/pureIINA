@@ -44,10 +44,17 @@ export interface IPCUpdateMessage {
     scale: number;
     offsetX?: number;
     offsetY?: number;
+    useCrop?: boolean;
     showHud: boolean;
+    previewCrop?: boolean;
+    previewLoop?: boolean;
     videoTrack?: VideoTrackInfo | null;
     isPaused: boolean;
     inputFileUrl?: string;
+}
+
+export interface IPCSeekMessage {
+    seconds: number;
 }
 
 export interface IPCCropUpdateMessage {
@@ -71,6 +78,8 @@ export interface IPCSyncStateMessage {
     useCrop: boolean;
     cropString: string;
     showHud: boolean;
+    previewCrop?: boolean;
+    previewLoop?: boolean;
     ffmpegPath: string | null;
     isPaused: boolean;
     codec: VideoCodec;

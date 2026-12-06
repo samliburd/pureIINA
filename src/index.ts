@@ -1,10 +1,10 @@
 import { AppState, VideoProcessor } from "./core";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetTLSVerifyMessage } from "./types";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage } from "./types";
 import { findFFMPEGPath, setFFMPEGPath, downloadFFMPEG, unzip } from "./helpers";
 import { isValidVideoCodec } from "./constants";
 
-const { core, event, utils, file, console, sidebar, mpv, overlay, preferences } = iina;
+const { core, event, utils, file, console, sidebar, mpv, overlay, preferences, menu } = iina;
 
 
 // Initialize Core Logic
@@ -75,7 +75,10 @@ function broadcastVideoState(): void {
         scale: appState.scale || 1,
         offsetX: appState.offsetX || 0,
         offsetY: appState.offsetY || 0,
+        useCrop: appState.useCrop,
         showHud: appState.showHud,
+        previewCrop: appState.previewCrop,
+        previewLoop: appState.previewLoop,
         videoTrack: getVideoTrackInfo(),
         isPaused: core.status.paused,
         inputFileUrl: appState.getInputUrl()
@@ -97,15 +100,16 @@ function sendCropState(): void {
 
     if (appState.useCrop || appState.showHud) {
         overlay.show();
+        overlay.setClickable(true);
     } else {
         overlay.hide();
+        overlay.setClickable(false);
     }
 }
 
 event.on("iina.window-loaded", () => {
     sidebar.loadFile("dist/ui/sidebar/index.html");
     overlay.loadFile("dist/ui/overlay/index.html");
-    overlay.simpleMode();
     
     findFFMPEGPath().then((path) => {
         if (path) {
@@ -114,21 +118,55 @@ event.on("iina.window-loaded", () => {
         }
     });
 
+    const buildSyncState = (): IPCSyncStateMessage => ({
+        startTime: appState.timeArr[0],
+        endTime: appState.timeArr[1],
+        filename: appState.outputFilename,
+        useCrop: appState.useCrop,
+        cropString: CoordinateUtils.cropToCoordsString(appState.normalizedCoordinates) || "",
+        showHud: appState.showHud,
+        previewCrop: appState.previewCrop,
+        previewLoop: appState.previewLoop,
+        ffmpegPath: currentFFMPEGPath,
+        isPaused: core.status.paused,
+        codec: appState.codec,
+        inputFileUrl: appState.getInputUrl(),
+        tlsVerify: appState.tlsVerify,
+    });
+
+    const cropMenuItem = menu.item(
+        "Toggle Crop Mode",
+        () => {
+            videoProcessor.toggleCrop();
+            cropMenuItem.selected = appState.useCrop;
+            menu.forceUpdate();
+            broadcastVideoState();
+            broadcastCommand();
+            sidebar.postMessage("sync-state", buildSyncState());
+        },
+        { selected: appState.useCrop }
+    );
+    menu.addItem(cropMenuItem);
+
     event.on("iina.file-loaded", () => {
         const duration = appState.getFormattedDuration();
+        appState.startTime = "00:00:00.000";
+        appState.timeArr[0] = "00:00:00.000";
         appState.endTime = duration;
         appState.timeArr[1] = duration;
         appState.tlsVerify = true;
+        appState.previewCrop = false;
+        videoProcessor.resetPreviewLoop();
 
-        // Respect default crop mode preference
+        // Respect default crop mode preference (defaults to false)
         const defaultCrop = preferences.get("crop_mode_default");
-        if (defaultCrop !== undefined && defaultCrop !== null) {
-            appState.useCrop = Boolean(defaultCrop);
-            appState.showHud = Boolean(defaultCrop);
-        }
+        appState.useCrop = Boolean(defaultCrop);
+        appState.showHud = Boolean(defaultCrop);
+        cropMenuItem.selected = appState.useCrop;
+        menu.forceUpdate();
 
-        const payload: IPCTimeUpdateMessage = { type: "end", time: duration };
-        sidebar.postMessage("time-update", payload);
+        sidebar.postMessage("time-update", { type: "start", time: appState.timeArr[0] } as IPCTimeUpdateMessage);
+        sidebar.postMessage("time-update", { type: "end", time: duration } as IPCTimeUpdateMessage);
         broadcastVideoState();
     });
 
@@ -146,11 +184,21 @@ event.on("iina.window-loaded", () => {
         }
     });
 
+    sidebar.onMessage("seek", (data: IPCSeekMessage) => {
+        if (typeof data?.seconds === "number" && Number.isFinite(data.seconds)) {
+            core.seek(data.seconds, true);
+        }
+    });
+
     sidebar.onMessage("set-start-time", () => {
         const t = videoProcessor.setTimePosition(0);
         core.osd(`Start time: ${t}`);
         const payload: IPCTimeUpdateMessage = { type: "start", time: t };
         sidebar.postMessage("time-update", payload);
+        if (appState.previewLoop) {
+            videoProcessor.applyPreviewLoop(false);
+            broadcastVideoState();
+        }
         broadcastCommand();
     });
 
@@ -159,24 +207,20 @@ event.on("iina.window-loaded", () => {
         core.osd(`End time: ${t}`);
         const payload: IPCTimeUpdateMessage = { type: "end", time: t };
         sidebar.postMessage("time-update", payload);
+        if (appState.previewLoop) {
+            videoProcessor.applyPreviewLoop(false);
+            broadcastVideoState();
+        }
         broadcastCommand();
     });
 
+    sidebar.onMessage("toggle-preview-loop", () => {
+        videoProcessor.togglePreviewLoop();
+        broadcastVideoState();
+    });
+
     sidebar.onMessage("request-sync", () => {
-        const payload: IPCSyncStateMessage = {
-            startTime: appState.timeArr[0],
-            endTime: appState.timeArr[1],
-            filename: appState.outputFilename,
-            useCrop: appState.useCrop,
-            cropString: CoordinateUtils.cropToCoordsString(appState.normalizedCoordinates) || "",
-            showHud: appState.showHud,
-            ffmpegPath: currentFFMPEGPath,
-            isPaused: core.status.paused,
-            codec: appState.codec,
-            inputFileUrl: appState.getInputUrl(),
-            tlsVerify: appState.tlsVerify,
-        };
-        sidebar.postMessage("sync-state", payload);
+        sidebar.postMessage("sync-state", buildSyncState());
     });
 
     sidebar.onMessage("set-tls-verify", (data: IPCSetTLSVerifyMessage) => {
@@ -221,15 +265,39 @@ event.on("iina.window-loaded", () => {
 
     sidebar.onMessage("toggle-crop", () => {
         videoProcessor.toggleCrop();
+        cropMenuItem.selected = appState.useCrop;
+        menu.forceUpdate();
         broadcastVideoState();
         broadcastCommand();
     });
 
-    sidebar.onMessage("set-crop-string", (data: IPCSetCropStringMessage) => {
+    sidebar.onMessage("toggle-preview-crop", () => {
+        videoProcessor.togglePreviewCrop();
+        cropMenuItem.selected = appState.useCrop;
+        menu.forceUpdate();
+        broadcastVideoState();
+    });
+
+    sidebar.onMessage("reset-crop", () => {
+        videoProcessor.resetCrop();
+        broadcastVideoState();
+        broadcastCommand();
+    });
+
+    const handleSetCropString = (data: IPCSetCropStringMessage) => {
         if (videoProcessor.setCropFromString(data.cropString)) {
             sendCropState();
             broadcastCommand();
         }
+    };
+
+    sidebar.onMessage("set-crop-string", handleSetCropString);
+    event.on("iina.plugin-overlay-loaded", () => {
+        overlay.onMessage("set-crop-string", handleSetCropString);
+        overlay.onMessage("overlay-ready", () => {
+            broadcastVideoState();
+        });
+        broadcastVideoState();
     });
 
     sidebar.onMessage("get-command", () => {
@@ -301,4 +369,14 @@ event.on("iina.window-loaded", () => {
     
     // MPV properties mapped to IINA events
     event.on("mpv.pause.changed", broadcastVideoState);
+    event.on("mpv.eof-reached.changed", () => {
+        if (mpv.getFlag("eof-reached") && appState.previewLoop) {
+            const startSec = TimeUtils.isoToSeconds(appState.timeArr[0]);
+            const endSec = TimeUtils.isoToSeconds(appState.timeArr[1]);
+            if (endSec > startSec) {
+                core.seekTo(startSec);
+                core.resume();
+            }
+        }
+    });
 });

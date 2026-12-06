@@ -11,7 +11,7 @@
 `pureIINA` follows a **non-destructive, visual-first authoring philosophy**:
 
 1. **Scrub & Mark**: Use IINA's playback controls to find exact scenes and set millisecond-accurate start and end points.
-2. **Visual Framing**: Turn on Crop Mode to display a real-time, click-through bounding box overlaid onto the video canvas. Adjust spatial framing with live offset sliders.
+2. **Visual Framing**: Turn on Crop Mode (from the sidebar or `Plugins > pureIINA > Toggle Crop Mode`) to draw a crop box directly on the video canvas by clicking and dragging, or adjust framing with presets, aspect ratios, and offset sliders.
 3. **Smart Tone-Mapping**: Automatically detect High Dynamic Range (HDR10/PQ or HLG) content and apply filmic Hable tonemapping to standard BT.709 SDR during export.
 4. **Export Your Way**: Execute transcodes directly inside IINA with a real-time progress bar, or generate copy-pasteable, shell-escaped `ffmpeg` CLI commands for your terminal workflows.
 
@@ -88,20 +88,22 @@ This compiles:
 
 ### Workflow 1: Precision Video Trimming
 
-1. Play or scrub to the desired beginning of your clip.
+1. Play, pause, or step `-1s` / `+1s` to find the desired beginning of your clip.
 2. Click **Set Start** in the sidebar. The start timestamp updates to the current playback time (`HH:MM:SS.mmm`).
-3. Scrub to the end of the scene and click **Set End**.
-4. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, `.mp4` is automatically appended.
+3. Scrub or step to the end of the scene and click **Set End**.
+4. Click **Preview Loop: OFF** to toggle **Preview Loop: ON** and continuously loop playback between your chosen start and end timestamps.
+5. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, `.mp4` is automatically appended.
 
 ### Workflow 2: Visual Framing with Live Crop Mode
 
-1. Click **Crop Mode: OFF** to toggle it **ON**.
-2. A highlighted bounding box appears directly over the playing video surface.
-3. Adjust the framing:
-   - **X Offset Slider**: Move the crop box horizontally across the video frame.
-   - **Y Offset Slider**: Move the crop box vertically across the video frame.
+1. Click **Crop Mode: OFF** in the sidebar (or choose **Plugins > pureIINA > Toggle Crop Mode** from IINA's menu bar) to toggle it **ON**.
+2. Click and drag directly over the video canvas to draw a highlighted crop box, or adjust it using the sidebar controls:
+   - **X / Y Offset Sliders**: Move the crop box horizontally or vertically across the video frame.
    - **Direct Input**: Type custom dimensions in the `W:H:X:Y` field (e.g., `1280:720:100:50`).
-4. All crop values are automatically validated against the source resolution and rounded to even integers to prevent chroma subsampling errors during encoding.
+   - **Square / Orig Ratio / Reset**: Snap the box to a `1:1` square (using the largest dimension) or the video's original aspect ratio while keeping the top-left corner fixed, or reset the crop.
+   - **Aspect Ratio Dropdown**: Apply common aspect ratios matching IINA's `Video > Crop` menu (`4:3`, `5:4`, `16:9`, `16:10`, `1:1`, `3:2`, `2.21:1`, `2.35:1`, `2.39:1`).
+   - **Preview Crop**: Toggle black masking bars around the crop box to preview the final framing.
+3. All crop values are automatically validated against the source resolution and rounded to even integers to prevent chroma subsampling errors during encoding.
 
 ### Workflow 3: Exporting Your Video
 

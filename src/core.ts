@@ -26,6 +26,8 @@ export class AppState {
   outputFilename: string = "";
   useCrop: boolean = false;
   showHud: boolean = false;
+  previewCrop: boolean = false;
+  previewLoop: boolean = false;
   startTime: string;
   endTime: string;
   isHDR: boolean = false;
@@ -375,7 +377,81 @@ export class VideoProcessor {
 
   toggleCrop(): void {
     this.state.useCrop = !this.state.useCrop;
+    this.state.showHud = this.state.useCrop;
+    if (!this.state.useCrop) {
+      this.state.previewCrop = false;
+    }
     core.osd(`Crop ${this.state.useCrop ? "enabled" : "disabled"}`);
+  }
+
+  togglePreviewCrop(): void {
+    this.state.previewCrop = !this.state.previewCrop;
+    if (this.state.previewCrop && !this.state.useCrop) {
+      this.state.useCrop = true;
+      this.state.showHud = true;
+    }
+    core.osd(`Crop preview ${this.state.previewCrop ? "enabled" : "disabled"}`);
+  }
+
+  resetCrop(): void {
+    this.state.normalizedCoordinates = null;
+    this.state.previewCrop = false;
+    core.osd("Crop reset");
+  }
+
+  applyPreviewLoop(seekIfOutside: boolean = false): void {
+    if (!this.state.previewLoop) {
+      try {
+        mpv.set("ab-loop-a", "no");
+        mpv.set("ab-loop-b", "no");
+      } catch {}
+      return;
+    }
+
+    const startSec = TimeUtils.isoToSeconds(this.state.timeArr[0]);
+    const endSec = TimeUtils.isoToSeconds(this.state.timeArr[1]);
+
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) {
+      this.state.previewLoop = false;
+      try {
+        mpv.set("ab-loop-a", "no");
+        mpv.set("ab-loop-b", "no");
+      } catch {}
+      core.osd("End time must be after start time");
+      return;
+    }
+
+    try {
+      mpv.set("ab-loop-a", startSec);
+      mpv.set("ab-loop-b", endSec);
+    } catch {}
+
+    if (seekIfOutside) {
+      const pos = core.status.position || 0;
+      if (pos < startSec || pos >= endSec - 0.05) {
+        core.seekTo(startSec);
+      }
+      if (core.status.paused) {
+        core.resume();
+      }
+    }
+  }
+
+  togglePreviewLoop(): void {
+    const nextState = !this.state.previewLoop;
+    this.state.previewLoop = nextState;
+    this.applyPreviewLoop(nextState);
+
+    if (nextState && this.state.previewLoop) {
+      core.osd(`Loop preview enabled (${this.state.timeArr[0]} - ${this.state.timeArr[1]})`);
+    } else if (!nextState) {
+      core.osd("Loop preview disabled");
+    }
+  }
+
+  resetPreviewLoop(): void {
+    this.state.previewLoop = false;
+    this.applyPreviewLoop(false);
   }
 
 
@@ -383,6 +459,7 @@ export class VideoProcessor {
   setCropFromString(cropStr: string): boolean {
     if (!this.state.useCrop) {
       this.state.useCrop = true;
+      this.state.showHud = true;
     }
 
     const parsedCrop = CoordinateUtils.parseCropString(cropStr);
