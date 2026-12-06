@@ -2,7 +2,8 @@ export type VideoCodec =
     | "x264"
     | "x265"
     | "h264_videotoolbox"
-    | "hevc_videotoolbox";
+    | "hevc_videotoolbox"
+    | "copy";
 
 export interface Point {
     x: number;

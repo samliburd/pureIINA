@@ -7,10 +7,11 @@ export const VIDEO_EXTENSIONS =
 
 export interface CodecOptionConfig {
   encoder: string;
-  qualityFlag: "-crf" | "-q:v";
-  qualityValue: number;
+  qualityFlag?: "-crf" | "-q:v";
+  qualityValue?: number;
   preset?: string;
   tag?: string;
+  isCopy?: boolean;
 }
 
 export const DEFAULT_CODEC: VideoCodec = "x264";
@@ -40,7 +41,18 @@ export const CODEC_CONFIGS: Record<VideoCodec, CodecOptionConfig> = {
     qualityValue: 75,
     tag: "hvc1",
   },
+  copy: {
+    encoder: "copy",
+    isCopy: true,
+  },
 };
+
+export function isValidVideoCodec(value: unknown): value is VideoCodec {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(CODEC_CONFIGS, value)
+  );
+}
 
 export const FFMPEG_DEFAULTS = {
   codec: "libx264",

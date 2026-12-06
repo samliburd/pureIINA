@@ -331,6 +331,7 @@ const App = () => {
           <option value="x265">x265</option>
           <option value="h264_videotoolbox">h264_videotoolbox</option>
           <option value="hevc_videotoolbox">hevc_videotoolbox</option>
+          <option value="copy">Copy</option>
         </select>
       </div>
 

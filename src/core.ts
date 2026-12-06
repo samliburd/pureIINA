@@ -5,6 +5,8 @@ import {
   REGEX_WHITESPACE,
   CODEC_CONFIGS,
   DEFAULT_CODEC,
+  CodecOptionConfig,
+  isValidVideoCodec,
 } from "./constants";
 import { TimeUtils, CoordinateUtils, UserPrompts } from "./utils";
 import * as helpers from "./helpers";
@@ -56,8 +58,8 @@ export class AppState {
     this.endTime = this.getFormattedDuration();
 
     const savedCodec = preferences.get("codec") || preferences.get("video_codec");
-    if (savedCodec && ["x264", "x265", "h264_videotoolbox", "hevc_videotoolbox"].includes(savedCodec)) {
-      this.codec = savedCodec as VideoCodec;
+    if (isValidVideoCodec(savedCodec)) {
+      this.codec = savedCodec;
     } else {
       this.codec = DEFAULT_CODEC;
     }
@@ -129,14 +131,87 @@ export class FFMPEGCommandBuilder {
     this.state = state;
   }
 
+  private _getCodecConfig(): CodecOptionConfig {
+    return CODEC_CONFIGS[this.state.codec] || CODEC_CONFIGS[DEFAULT_CODEC];
+  }
+
+  private _isNetworkInput(filename: string): boolean {
+    return (
+      filename.startsWith("http://") ||
+      filename.startsWith("https://") ||
+      this.state.isNetworkUrl()
+    );
+  }
+
+  private _buildFilterString(isCopy: boolean): string {
+    // Video filters cannot be combined with stream copy (-c:v copy)
+    if (isCopy) return "";
+
+    let filterString = "";
+    if (this.state.useCrop && this.state.normalizedCoordinates) {
+      filterString += `crop=${this.state.normalizedCoordinates.width}:${this.state.normalizedCoordinates.height}:${this.state.normalizedCoordinates.x}:${this.state.normalizedCoordinates.y}`;
+    }
+
+    if (this.state.isHDR) {
+      const hdrFilter = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
+      filterString = filterString ? `${filterString},${hdrFilter}` : hdrFilter;
+    }
+
+    return filterString;
+  }
+
+  private _buildEncodingArgs(finalOutputPath: string): string[] {
+    const codecConfig = this._getCodecConfig();
+    const isCopy = Boolean(codecConfig.isCopy);
+
+    const videoArgs = isCopy
+      ? ["-c:v", codecConfig.encoder]
+      : [
+          "-c:v",
+          codecConfig.encoder,
+          ...(this.state.isHDR
+            ? [
+                "-pix_fmt",
+                "yuv420p",
+                "-colorspace",
+                "bt709",
+                "-color_primaries",
+                "bt709",
+                "-color_trc",
+                "bt709",
+              ]
+            : []),
+          ...(codecConfig.qualityFlag && codecConfig.qualityValue !== undefined
+            ? [codecConfig.qualityFlag, codecConfig.qualityValue.toString()]
+            : []),
+          ...(codecConfig.preset ? ["-preset", codecConfig.preset] : []),
+          ...(codecConfig.tag ? ["-tag:v", codecConfig.tag] : []),
+        ];
+
+    return [
+      ...videoArgs,
+      "-c:a",
+      FFMPEG_DEFAULTS.audioCodec,
+      "-ac",
+      "2",
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      ...(isCopy ? [] : ["-movflags", "+faststart"]),
+      finalOutputPath,
+    ];
+  }
+
   validate(): string[] {
     const errors: string[] = [];
+    const isCopy = Boolean(this._getCodecConfig().isCopy);
 
     if (!this.state.timeArr[0] || !this.state.timeArr[1]) {
       errors.push("Start and end times must be set");
     }
 
-    if (this.state.useCrop && !this.state.normalizedCoordinates) {
+    if (this.state.useCrop && !isCopy && !this.state.normalizedCoordinates) {
       errors.push("Crop area must be selected when crop is enabled");
     }
 
@@ -178,7 +253,7 @@ export class FFMPEGCommandBuilder {
       ? this.state.outputFilename 
       : `${resolvedOutputDir}/${this.state.outputFilename}`;
 
-    const isNetwork = filename.startsWith("http://") || filename.startsWith("https://") || this.state.isNetworkUrl();
+    const isNetwork = this._isNetworkInput(filename);
     const tlsArgs = (!this.state.tlsVerify && isNetwork) ? ["-tls_verify", "0"] : [];
 
     const baseArgs = [
@@ -191,52 +266,10 @@ export class FFMPEGCommandBuilder {
       filename,
     ];
 
-    let filterString = "";
-    if (this.state.useCrop && this.state.normalizedCoordinates) {
-      filterString += `crop=${this.state.normalizedCoordinates.width}:${this.state.normalizedCoordinates.height}:${this.state.normalizedCoordinates.x}:${this.state.normalizedCoordinates.y}`;
-    }
-
-    if (this.state.isHDR) {
-      const hdrFilter = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
-      filterString = filterString ? `${filterString},${hdrFilter}` : hdrFilter;
-    }
-
+    const isCopy = Boolean(this._getCodecConfig().isCopy);
+    const filterString = this._buildFilterString(isCopy);
     const videoArgs = filterString ? ["-vf", filterString] : [];
-
-    const codecConfig =
-      CODEC_CONFIGS[this.state.codec] || CODEC_CONFIGS[DEFAULT_CODEC];
-
-    const encodingArgs = [
-      "-c:v",
-      codecConfig.encoder,
-      ...(this.state.isHDR
-        ? [
-            "-pix_fmt",
-            "yuv420p",
-            "-colorspace",
-            "bt709",
-            "-color_primaries",
-            "bt709",
-            "-color_trc",
-            "bt709",
-          ]
-        : []),
-      codecConfig.qualityFlag,
-      codecConfig.qualityValue.toString(),
-      ...(codecConfig.preset ? ["-preset", codecConfig.preset] : []),
-      ...(codecConfig.tag ? ["-tag:v", codecConfig.tag] : []),
-      "-c:a",
-      FFMPEG_DEFAULTS.audioCodec,
-      "-ac",
-      "2",
-      "-map_metadata",
-      "-1",
-      "-map_chapters",
-      "-1",
-      "-movflags",
-      "+faststart",
-      finalOutputFilename,
-    ];
+    const encodingArgs = this._buildEncodingArgs(finalOutputFilename);
 
     return {
       args: [...baseArgs, ...videoArgs, ...encodingArgs].filter(
@@ -248,20 +281,9 @@ export class FFMPEGCommandBuilder {
 
   _buildClipboardCommand(filename: string): string {
     const escapedFilename = filename.replace(REGEX_WHITESPACE, "\\ ");
-    
-    let filterString = "";
-    if (this.state.useCrop && this.state.normalizedCoordinates) {
-      filterString += `crop=${this.state.normalizedCoordinates.width}:${this.state.normalizedCoordinates.height}:${this.state.normalizedCoordinates.x}:${this.state.normalizedCoordinates.y}`;
-    }
-
-    if (this.state.isHDR) {
-      const hdrFilter = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
-      filterString = filterString ? `${filterString},${hdrFilter}` : hdrFilter;
-    }
-
+    const isCopy = Boolean(this._getCodecConfig().isCopy);
+    const filterString = this._buildFilterString(isCopy);
     const cropFilter = filterString ? `-vf "${filterString}" \\` : "\\";
-    
-    const colorArgs = this.state.isHDR ? "-pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 " : "";
 
     const resolvedOutputDir = this.state.getResolvedOutputDir() || "";
     const basePath = resolvedOutputDir ? `${resolvedOutputDir}/` : "";
@@ -270,16 +292,11 @@ export class FFMPEGCommandBuilder {
       ? outputName 
       : `${basePath}${outputName}`;
 
-    const codecConfig =
-      CODEC_CONFIGS[this.state.codec] || CODEC_CONFIGS[DEFAULT_CODEC];
-    const qualityArgs = `${codecConfig.qualityFlag} ${codecConfig.qualityValue}`;
-    const presetArgs = codecConfig.preset ? ` -preset ${codecConfig.preset}` : "";
-    const tagArgs = codecConfig.tag ? ` -tag:v ${codecConfig.tag}` : "";
-
-    const isNetwork = filename.startsWith("http://") || filename.startsWith("https://") || this.state.isNetworkUrl();
+    const isNetwork = this._isNetworkInput(filename);
     const tlsOption = (!this.state.tlsVerify && isNetwork) ? "-tls_verify 0 " : "";
+    const encodingArgs = this._buildEncodingArgs(finalOutputPath).join(" ");
 
-    return `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} -i ${escapedFilename} ${cropFilter}\n-c:v ${codecConfig.encoder} ${colorArgs}${qualityArgs}${presetArgs}${tagArgs} -c:a ${FFMPEG_DEFAULTS.audioCodec} -ac 2 -map_metadata -1 -map_chapters -1 -movflags +faststart ${finalOutputPath} && echo ${finalOutputPath}`;
+    return `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} -i ${escapedFilename} ${cropFilter}\n${encodingArgs} && echo ${finalOutputPath}`;
   }
 }
 
