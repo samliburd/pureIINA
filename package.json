@@ -8,8 +8,7 @@
     "serve-overlay": "parcel serve --target overlay --dist-dir .parcel-serve/overlay",
     "build": "rm -rf dist .parcel-cache && parcel build --target overlay --no-content-hash && parcel build --target sidebar --no-content-hash && parcel build --target entry --no-content-hash",
     "lint": "eslint .",
-    "lint:html": "eslint \"**/*.html\"",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint:html": "eslint \"**/*.html\""
   },
   "author": "",
   "license": "ISC",
