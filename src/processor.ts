@@ -1,15 +1,13 @@
 import { TimeUtils } from "./utils";
 import { alignCropRectToEvenBounds, formatCropString, parseCropString } from "./crop-geometry";
-import { callFFMPEG } from "./ffmpeg-runner";
-import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { AppState } from "./state";
 import { MpvVideoParams } from "./types";
 import { FFMPEGCommandBuilder } from "./command-builder";
 
-const { core, utils, sidebar, mpv } = iina;
+const { core, mpv } = iina;
 
 /**
- * Coordinates geometry updates, crop/loop controls, and FFmpeg transcode execution.
+ * Coordinates geometry updates and crop/loop controls. Export execution lives in `ffmpeg-export.ts`.
  */
 export class VideoProcessor {
   state: AppState;
@@ -215,131 +213,5 @@ export class VideoProcessor {
 
     core.osd(`Crop set to: ${formatCropString(alignedCrop)}`);
     return true;
-  }
-
-  async executeFFMPEG(ffmpegPath: string): Promise<void> {
-    const target = this.commandBuilder.prepareExecutionTarget();
-    if (!target) return;
-
-    const { filename, outputFilename } = target;
-    const inputFilename = this.state.getCurrentFilename();
-    logToConsoleAndOSD(`Processing ${inputFilename} -> ${outputFilename}`);
-
-    try {
-      const startSec = TimeUtils.isoToSeconds(this.state.timeArr[0]);
-      const endSec = TimeUtils.isoToSeconds(this.state.timeArr[1]);
-      const speedFactor = this.state.outputFormat === "gif" ? this.state.gifSpeed : 1;
-      const durationUs = ((endSec - startSec) / speedFactor) * 1_000_000;
-
-      if (durationUs <= 0) {
-        const message =
-          startSec > endSec
-            ? "Error: Start time must be before end time."
-            : "Error: Start and end times are the same.";
-        core.osd(message);
-        sidebar.postMessage("ffmpeg-result", { message, error: true });
-        return;
-      }
-
-      const passlogPrefix = utils.resolvePath("@tmp/pureiina-passlog");
-      const plan = this.commandBuilder.buildDirectPlan(
-        filename,
-        outputFilename,
-        passlogPrefix,
-        endSec - startSec,
-      );
-
-      if (plan.mode === "error") {
-        sidebar.postMessage("ffmpeg-progress", { progress: null });
-        core.osd(plan.message);
-        sidebar.postMessage("ffmpeg-result", { message: plan.message, error: true });
-        return;
-      }
-
-      sidebar.postMessage("ffmpeg-progress", { progress: 0 });
-
-      let lastOsdPct = -1;
-      let maxReportedPct = 0;
-      const reportProgress = (pct: number, label?: string) => {
-        const clamped = Math.max(maxReportedPct, Math.min(100, pct));
-        maxReportedPct = clamped;
-        sidebar.postMessage("ffmpeg-progress", { progress: clamped, label });
-        const currentDecile = Math.floor(clamped / 10) * 10;
-        if (currentDecile > lastOsdPct) {
-          core.osd(`Encoding Progress: ${currentDecile}%`);
-          lastOsdPct = currentDecile;
-        }
-      };
-
-      let result: { status: number; stdout: string; stderr: string };
-
-      if (plan.mode === "webm-two-pass") {
-        core.osd(`WebM Pass 1 (${plan.videoBitrateKbps} kbps)...`);
-        reportProgress(0, "Pass 1/2");
-        let pass1Ticks = 0;
-        const pass1Result = await callFFMPEG(
-          ffmpegPath,
-          plan.pass1Args,
-          (timeUs) => {
-            if (durationUs > 0) {
-              reportProgress((timeUs / durationUs) * 50, "Pass 1/2");
-            }
-          },
-          () => {
-            pass1Ticks += 1;
-            const estimatedPct = 48 * (1 - Math.exp(-pass1Ticks / 6));
-            reportProgress(estimatedPct, "Pass 1/2");
-          },
-        );
-
-        if (pass1Result.status !== 0) {
-          sidebar.postMessage("ffmpeg-progress", { progress: null });
-          logToConsoleAndOSD(`FFmpeg WebM Pass 1 failed with status: ${pass1Result.status}`);
-          sidebar.postMessage("ffmpeg-result", {
-            message: `Error (Pass 1): ${pass1Result.stderr || "Unknown error"}`,
-            error: true,
-          });
-          return;
-        }
-
-        core.osd("WebM Pass 2...");
-        reportProgress(50, "Pass 2/2");
-        result = await callFFMPEG(ffmpegPath, plan.pass2Args, (timeUs) => {
-          if (durationUs > 0) {
-            reportProgress(50 + (timeUs / durationUs) * 50, "Pass 2/2");
-          }
-        });
-      } else {
-        result = await callFFMPEG(ffmpegPath, plan.args, (timeUs) => {
-          if (durationUs > 0) {
-            reportProgress((timeUs / durationUs) * 100);
-          }
-        });
-      }
-
-      sidebar.postMessage("ffmpeg-progress", { progress: null });
-
-      if (result.status === 0) {
-        logToConsoleAndOSD(`Video successfully processed: ${outputFilename}`);
-        sidebar.postMessage("ffmpeg-result", {
-          message: `Output saved to:\n${outputFilename}`,
-          error: false,
-          outputPath: outputFilename,
-        });
-      } else {
-        logToConsoleAndOSD(`FFmpeg failed with status: ${result.status}`);
-        sidebar.postMessage("ffmpeg-result", {
-          message: `Error: ${result.stderr || "Unknown error"}`,
-          error: true,
-        });
-      }
-    } catch (error) {
-      sidebar.postMessage("ffmpeg-progress", { progress: null });
-      sidebar.postMessage("ffmpeg-result", {
-        message: `Error: ${describeCaughtError(error)}`,
-        error: true,
-      });
-      logToConsoleAndOSD(`Error executing FFmpeg: ${error}`);
-    }
   }
 }

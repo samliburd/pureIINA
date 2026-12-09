@@ -374,7 +374,7 @@ export class FFMPEGCommandBuilder {
   }
 
   /**
-   * Builds the 1-pass or 2-pass WebM execution arguments for VideoProcessor.executeFFMPEG.
+   * Builds the 1-pass or 2-pass WebM execution arguments for runFFMPEGExport.
    */
   buildDirectPlan(
     filename: string,

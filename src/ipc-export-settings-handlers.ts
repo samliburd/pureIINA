@@ -10,6 +10,7 @@ import {
   isValidWebmTargetSizeKb,
 } from "./constants";
 import { ExportSettings, saveExportSettingsToPreferences } from "./plugin-preferences";
+import { runFFMPEGExport } from "./ffmpeg-export";
 import { onSidebarMessage } from "./plugin-ipc-bridge";
 import {
   PluginWindowContext,
@@ -111,7 +112,7 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
       core.osd("FFmpeg not found! Please set the path first.");
       return;
     }
-    void ctx.videoProcessor.executeFFMPEG(ffmpegPath);
+    void runFFMPEGExport(ctx.appState, ctx.videoProcessor.commandBuilder, ffmpegPath);
   });
 
   onSidebarMessage("reveal-output", async (data) => {
