@@ -26,9 +26,7 @@ export class AppState {
   scale: number | null = null;
   offsetX: number = 0;
   offsetY: number = 0;
-  rectangleCoordinates: Rect | null = null;
   normalizedCoordinates: Rect | null = null;
-  isHidden: boolean = true;
   timeArr: string[];
   outputDir: string | null;
   outputFilename: string = "";
@@ -36,8 +34,6 @@ export class AppState {
   showHud: boolean = false;
   previewCrop: boolean = false;
   previewLoop: boolean = false;
-  startTime: string;
-  endTime: string;
   isHDR: boolean = false;
   cachedVideoAspect: number | null = null;
   videoParamsLoaded: boolean = false;
@@ -59,9 +55,6 @@ export class AppState {
     const cropModeDefault = readCropModeDefaultPreference();
     this.useCrop = cropModeDefault;
     this.showHud = cropModeDefault;
-
-    this.startTime = DEFAULT_START_TIME;
-    this.endTime = this.getFormattedDuration();
 
     const exportSettings = loadExportSettingsFromPreferences();
     this.codec = exportSettings.codec;
@@ -176,7 +169,4 @@ export class AppState {
     return decodedPath.substring(0, decodedPath.lastIndexOf("/"));
   }
 
-  reset(): void {
-    // Legacy reset properties removed
-  }
 }

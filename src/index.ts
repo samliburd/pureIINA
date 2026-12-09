@@ -60,9 +60,7 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   invalidateVideoTrackInfoCache();
 
   const duration = appState.getFormattedDuration();
-  appState.startTime = DEFAULT_START_TIME;
   appState.timeArr[0] = DEFAULT_START_TIME;
-  appState.endTime = duration;
   appState.timeArr[1] = duration;
   appState.tlsVerify = true;
   appState.previewCrop = false;

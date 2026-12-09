@@ -1,6 +1,7 @@
 import { TimeUtils } from "./utils";
 import { alignCropRectToEvenBounds, formatCropString, parseCropString } from "./crop-geometry";
-import { logger, callFFMPEG } from "./ffmpeg-runner";
+import { callFFMPEG } from "./ffmpeg-runner";
+import { logToConsoleAndOSD } from "./plugin-logger";
 import { AppState } from "./state";
 import { FFMPEGCommandBuilder } from "./command-builder";
 
@@ -221,7 +222,7 @@ export class VideoProcessor {
 
     const { filename, outputFilename } = target;
     const inputFilename = this.state.getCurrentFilename();
-    logger(`Processing ${inputFilename} -> ${outputFilename}`);
+    logToConsoleAndOSD(`Processing ${inputFilename} -> ${outputFilename}`);
 
     try {
       const startSec = TimeUtils.isoToSeconds(this.state.timeArr[0]);
@@ -292,7 +293,7 @@ export class VideoProcessor {
 
         if (pass1Result.status !== 0) {
           sidebar.postMessage("ffmpeg-progress", { progress: null });
-          logger(`FFmpeg WebM Pass 1 failed with status: ${pass1Result.status}`);
+          logToConsoleAndOSD(`FFmpeg WebM Pass 1 failed with status: ${pass1Result.status}`);
           sidebar.postMessage("ffmpeg-result", {
             message: `Error (Pass 1): ${pass1Result.stderr || "Unknown error"}`,
             error: true,
@@ -318,14 +319,14 @@ export class VideoProcessor {
       sidebar.postMessage("ffmpeg-progress", { progress: null });
 
       if (result.status === 0) {
-        logger(`Video successfully processed: ${outputFilename}`);
+        logToConsoleAndOSD(`Video successfully processed: ${outputFilename}`);
         sidebar.postMessage("ffmpeg-result", {
           message: `Output saved to:\n${outputFilename}`,
           error: false,
           outputPath: outputFilename,
         });
       } else {
-        logger(`FFmpeg failed with status: ${result.status}`);
+        logToConsoleAndOSD(`FFmpeg failed with status: ${result.status}`);
         sidebar.postMessage("ffmpeg-result", {
           message: `Error: ${result.stderr || "Unknown error"}`,
           error: true,
@@ -337,7 +338,7 @@ export class VideoProcessor {
         message: `Error: ${error.message || error}`,
         error: true,
       });
-      logger(`Error executing FFmpeg: ${error}`);
+      logToConsoleAndOSD(`Error executing FFmpeg: ${error}`);
     }
   }
 }

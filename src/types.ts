@@ -19,11 +19,6 @@ export type QualityPreset = "high" | "balanced" | "compact";
 
 export type ScalePreset = "original" | "1080p" | "720p" | "480p" | "50%";
 
-export interface Point {
-    x: number;
-    y: number;
-}
-
 export interface Dimensions {
     videoWidth: number;
     videoHeight: number;

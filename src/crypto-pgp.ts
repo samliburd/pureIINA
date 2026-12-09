@@ -3,13 +3,6 @@
 
 export const EVERMEET_FINGERPRINT = "20F6EA3E0CFD6B4C53447A73476C4B611A660874";
 
-export interface PGPVerificationParams {
-  armoredPublicKey: string;
-  signatureBytes: Uint8Array;
-  readChunks: (onChunk: (chunk: Uint8Array) => void) => void;
-  expectedFingerprint: string;
-}
-
 export interface PGPAsyncVerificationParams {
   armoredPublicKey: string;
   signatureBytes: Uint8Array;
@@ -978,20 +971,6 @@ function finalizeDetachedVerification(
     keyId: signingKey.keyId,
     fingerprint: signingKey.fingerprint,
   };
-}
-
-export function verifyDetachedPGPSignature(params: PGPVerificationParams): PGPVerificationResult {
-  const prep = prepareDetachedVerification(
-    params.armoredPublicKey,
-    params.signatureBytes,
-    params.expectedFingerprint
-  );
-  if ("error" in prep) return prep.error;
-
-  const hasher = createHasher(prep.detachedSig.hashAlgo);
-  params.readChunks((chunk) => hasher.update(chunk));
-  hasher.update(prep.trailer);
-  return finalizeDetachedVerification(prep.signingKey, prep.detachedSig, hasher.digest());
 }
 
 export async function verifyDetachedPGPSignatureAsync(

@@ -1,4 +1,4 @@
-import { logger } from "./ffmpeg-runner";
+import { logToConsoleAndOSD } from "./plugin-logger";
 import { readFFMPEGPathPreference } from "./plugin-preferences";
 
 const { console, utils, file } = iina;
@@ -74,24 +74,24 @@ export async function findFFMPEGPath(): Promise<string | null> {
   // A saved FFmpeg path (that still exists on disk) wins over discovery
   const savedPath = readFFMPEGPathPreference();
   if (savedPath) {
-    logger(`ffmpeg found from preferences at ${savedPath}`);
+    logToConsoleAndOSD(`ffmpeg found from preferences at ${savedPath}`);
     return savedPath;
   }
 
   try {
     const direct = findDirectFFMPEGPaths();
     if (direct.length > 0) {
-      logger(`ffmpeg auto-detected at ${direct[0]}`);
+      logToConsoleAndOSD(`ffmpeg auto-detected at ${direct[0]}`);
       return direct[0];
     }
 
     const found = await findAllFFMPEGPaths();
     if (found.length > 0) {
-      logger(`ffmpeg auto-detected at ${found[0]}`);
+      logToConsoleAndOSD(`ffmpeg auto-detected at ${found[0]}`);
       return found[0];
     }
   } catch (error: any) {
-    logger(`Could not find ffmpeg: ${error.message}`);
+    logToConsoleAndOSD(`Could not find ffmpeg: ${error.message}`);
   }
 
   return null;

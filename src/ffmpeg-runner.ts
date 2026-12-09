@@ -1,12 +1,6 @@
-const { core, console, utils } = iina;
+import { logToConsoleAndOSD } from "./plugin-logger";
 
-/**
- * Logs a message to the plugin console and displays it briefly on IINA's OSD.
- */
-export function logger(msg: string): void {
-  console.log(msg);
-  core.osd(msg);
-}
+const { console, utils } = iina;
 
 /**
  * Executes FFmpeg with pre-tokenized arguments, streaming stdout progress when callbacks are provided.
@@ -56,7 +50,7 @@ export async function callFFMPEG(
     }
     return { status, stdout, stderr };
   } catch (error: any) {
-    logger(`${error.stderr || error}`);
+    logToConsoleAndOSD(`${error.stderr || error}`);
     return { status: 1, stdout: "", stderr: error.stderr || error };
   }
 }

@@ -3,7 +3,7 @@ import {
   hexToBytes,
   verifyDetachedPGPSignatureAsync,
 } from "./crypto-pgp";
-import { logger } from "./ffmpeg-runner";
+import { logToConsoleAndOSD } from "./plugin-logger";
 import { BINARY_DIR_PATH, BINARY_PATH } from "./ffmpeg-discovery";
 import { saveFFMPEGPathPreference } from "./plugin-preferences";
 
@@ -224,11 +224,11 @@ export async function unzip(): Promise<number | undefined> {
       BINARY_DIR_PATH,
     ]);
     if (status === 0) {
-      logger(`ffmpeg extracted to ${BINARY_PATH}`);
+      logToConsoleAndOSD(`ffmpeg extracted to ${BINARY_PATH}`);
     }
     return status;
   } catch (error: any) {
-    logger(`Unzip failed: ${error.message}`);
+    logToConsoleAndOSD(`Unzip failed: ${error.message}`);
     return undefined;
   }
 }

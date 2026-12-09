@@ -1,5 +1,4 @@
 const { core, utils } = iina;
-import { FFMPEG_DEFAULTS } from "./constants";
 
 export class TimeUtils {
   static secondsToISO(time: number): string {
@@ -20,6 +19,10 @@ export class TimeUtils {
 }
 
 export class UserPrompts {
+  /**
+   * Asks the user to choose an output folder. IINA 1.5.2 never settles chooseFile() when the
+   * panel is cancelled, so callers must not block on this promise.
+   */
   static async promptOutputDir(): Promise<string | null> {
     try {
       const tempOutput = await utils.chooseFile(
@@ -37,6 +40,4 @@ export class UserPrompts {
       return null;
     }
   }
-
-
 }
