@@ -6,10 +6,10 @@ import type {
   ScalePreset,
   SubtitleBurnTrackSummary,
   VideoCodec,
-} from '../../src/types';
-import { postToBackend } from '../webview-ipc';
+} from '../../../src/types';
+import { postToBackend } from '../../shared/webview-ipc';
 import { hasOutputFormatExtension, replaceOutputFormatExtension } from './output-filename-extension';
-import type { SidebarDispatch } from './sidebar-state';
+import type { SidebarDispatch } from '../state/sidebar-state';
 
 interface OutputSettingsProps {
   filename: string;

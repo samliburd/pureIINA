@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
-import { DiagnosticsSnapshot, IPCDiagnosticsMessage, SubtitleBurnTrackSummary } from '../../src/types';
-import { copyTextToClipboard } from './clipboard-copy';
-import { onBackendMessage, postToBackend } from '../webview-ipc';
+import { DiagnosticsSnapshot, IPCDiagnosticsMessage, SubtitleBurnTrackSummary } from '../../../src/types';
+import { copyTextToClipboard } from '../lib/clipboard-copy';
+import { onBackendMessage, postToBackend } from '../../shared/webview-ipc';
 
 /** One label/value line in a Debug panel section. A null value renders as an em dash. */
 interface DebugRow {

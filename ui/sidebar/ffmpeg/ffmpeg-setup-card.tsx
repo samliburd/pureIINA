@@ -1,9 +1,9 @@
 import React, { memo } from 'react';
-import type { IPCFFMPEGDownloadProgressMessage } from '../../src/types';
-import { postToBackend } from '../webview-ipc';
+import type { IPCFFMPEGDownloadProgressMessage } from '../../../src/types';
+import { postToBackend } from '../../shared/webview-ipc';
 import { DownloadProgress } from './download-progress';
 import { startFFmpegDownload, startFFmpegSetupSearch } from './ffmpeg-setup-actions';
-import type { SidebarDispatch } from './sidebar-state';
+import type { SidebarDispatch } from '../state/sidebar-state';
 
 interface FFmpegSetupCardProps {
   ffmpegSetupPrompted: boolean;

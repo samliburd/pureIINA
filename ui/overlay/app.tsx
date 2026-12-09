@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
-import { keepIfUnchanged } from "../keep-if-unchanged";
-import { onBackendMessage, postToBackend } from "../webview-ipc";
+import { keepIfUnchanged } from "../shared/keep-if-unchanged";
+import { onBackendMessage, postToBackend } from "../shared/webview-ipc";
 
 const App: React.FC = () => {
     const [videoFrame, setVideoFrame] = useState<{ x: number; y: number; width: number; height: number } | null>(null);

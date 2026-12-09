@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import type { IPCFFMPEGDownloadProgressMessage } from '../../src/types';
+import type { IPCFFMPEGDownloadProgressMessage } from '../../../src/types';
 
 interface DownloadProgressProps {
   downloadProgress: IPCFFMPEGDownloadProgressMessage | null;

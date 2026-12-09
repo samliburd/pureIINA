@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { onBackendMessage, postToBackend } from '../webview-ipc';
+import { onBackendMessage, postToBackend } from '../../shared/webview-ipc';
 import type { SidebarDispatch } from './sidebar-state';
 
 /**

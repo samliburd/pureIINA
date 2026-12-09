@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
-import { postToBackend } from '../webview-ipc';
-import type { ExportResultMessage } from './sidebar-state';
+import { postToBackend } from '../../shared/webview-ipc';
+import type { ExportResultMessage } from '../state/sidebar-state';
 
 /** The last export's success or error message, with Reveal in Finder after a successful export. */
 export const ResultMessage = memo(function ResultMessage({ resultMessage }: { resultMessage: ExportResultMessage }) {

@@ -1,6 +1,6 @@
-import type { IPCFFMPEGDownloadProgressMessage } from '../../src/types';
-import { postToBackend } from '../webview-ipc';
-import type { SidebarDispatch } from './sidebar-state';
+import type { IPCFFMPEGDownloadProgressMessage } from '../../../src/types';
+import { postToBackend } from '../../shared/webview-ipc';
+import type { SidebarDispatch } from '../state/sidebar-state';
 
 /** Shown in the download log until the backend reports its first step. */
 const FIRST_DOWNLOAD_STEP: IPCFFMPEGDownloadProgressMessage = {

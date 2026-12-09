@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { postToBackend } from '../webview-ipc';
+import { postToBackend } from '../../shared/webview-ipc';
 
 interface TimeControlsProps {
   startTime: string;

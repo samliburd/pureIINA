@@ -1,9 +1,9 @@
 import React, { memo, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react';
-import type { IPCFFMPEGDownloadProgressMessage, IPCFFMPEGTestResultMessage } from '../../src/types';
-import { postToBackend } from '../webview-ipc';
+import type { IPCFFMPEGDownloadProgressMessage, IPCFFMPEGTestResultMessage } from '../../../src/types';
+import { postToBackend } from '../../shared/webview-ipc';
 import { DownloadProgress } from './download-progress';
 import { startFFmpegDownload } from './ffmpeg-setup-actions';
-import type { FFmpegPathStatus, SidebarDispatch } from './sidebar-state';
+import type { FFmpegPathStatus, SidebarDispatch } from '../state/sidebar-state';
 
 interface FFmpegSettingsSectionProps {
   isFFMPEGSectionCollapsed: boolean;

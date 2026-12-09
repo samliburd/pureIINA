@@ -1,5 +1,5 @@
-import { VALID_OUTPUT_FORMATS } from '../../src/constants';
-import type { OutputFormat } from '../../src/types';
+import { VALID_OUTPUT_FORMATS } from '../../../src/constants';
+import type { OutputFormat } from '../../../src/types';
 
 /** Matches a filename ending in any output format's extension, e.g. `.mp4` or `.GIF`. */
 const OUTPUT_FORMAT_EXTENSION_PATTERN = new RegExp(`\\.(${VALID_OUTPUT_FORMATS.join('|')})$`, 'i');

@@ -1,16 +1,16 @@
 import './sidebar.scss';
 import React, { useReducer } from 'react';
-import { CommandPanel } from './command-panel';
-import { CropControls } from './crop-controls';
-import { DebugPanel } from './debug-panel';
-import { ExportFooter } from './export-footer';
-import { FFmpegSettingsSection } from './ffmpeg-settings-section';
-import { FFmpegSetupCard } from './ffmpeg-setup-card';
-import { OutputSettings } from './output-settings';
-import { ResultMessage } from './result-message';
-import { INITIAL_SIDEBAR_STATE, sidebarReducer } from './sidebar-state';
-import { TimeControls } from './time-controls';
-import { useBackendSync } from './use-backend-sync';
+import { CommandPanel } from './export/command-panel';
+import { CropControls } from './crop/crop-controls';
+import { DebugPanel } from './debug/debug-panel';
+import { ExportFooter } from './export/export-footer';
+import { FFmpegSettingsSection } from './ffmpeg/ffmpeg-settings-section';
+import { FFmpegSetupCard } from './ffmpeg/ffmpeg-setup-card';
+import { OutputSettings } from './output/output-settings';
+import { ResultMessage } from './export/result-message';
+import { INITIAL_SIDEBAR_STATE, sidebarReducer } from './state/sidebar-state';
+import { TimeControls } from './trim/time-controls';
+import { useBackendSync } from './state/use-backend-sync';
 
 /**
  * The sidebar. All state lives in one reducer (`sidebar-state.ts`) fed by backend messages

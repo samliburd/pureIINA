@@ -17,8 +17,8 @@ import type {
   ScalePreset,
   SubtitleBurnTrackSummary,
   VideoCodec,
-} from '../../src/types';
-import { keepIfUnchanged } from '../keep-if-unchanged';
+} from '../../../src/types';
+import { keepIfUnchanged } from '../../shared/keep-if-unchanged';
 
 /** Size of the source video in video pixels. */
 export interface VideoDimensions {

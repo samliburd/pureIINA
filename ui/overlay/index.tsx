@@ -1,4 +1,4 @@
-import "../shared.scss";
+import "../shared/shared.scss";
 
 import React from "react";
 import { createRoot } from "react-dom/client";

@@ -1,7 +1,7 @@
 import React, { memo, type ChangeEvent, type FocusEvent } from 'react';
-import { useThrottledSend } from '../use-throttled-send';
-import { postToBackend } from '../webview-ipc';
-import type { SidebarDispatch, VideoDimensions } from './sidebar-state';
+import { useThrottledSend } from '../../shared/use-throttled-send';
+import { postToBackend } from '../../shared/webview-ipc';
+import type { SidebarDispatch, VideoDimensions } from '../state/sidebar-state';
 
 /** Preset ratios offered in the Aspect Ratio menu. */
 const CROP_ASPECT_RATIOS = ['4:3', '5:4', '16:9', '16:10', '1:1', '3:2', '2.21:1', '2.35:1', '2.39:1'];

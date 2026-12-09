@@ -1,5 +1,5 @@
 import React, { memo, useState } from 'react';
-import { copyTextToClipboard } from './clipboard-copy';
+import { copyTextToClipboard } from '../lib/clipboard-copy';
 
 /** How long the Copy button says "Copied!". */
 const COPIED_LABEL_MS = 1800;

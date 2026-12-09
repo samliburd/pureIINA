@@ -3,7 +3,7 @@ import type {
   BackendToSidebarMessages,
   OverlayToBackendMessages,
   SidebarToBackendMessages,
-} from '../src/types';
+} from '../../src/types';
 
 type WebviewToBackendMessages = SidebarToBackendMessages & OverlayToBackendMessages;
 type BackendToWebviewMessages = BackendToSidebarMessages & BackendToOverlayMessages;

@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
-import { postToBackend } from '../webview-ipc';
-import type { SidebarDispatch } from './sidebar-state';
+import { postToBackend } from '../../shared/webview-ipc';
+import type { SidebarDispatch } from '../state/sidebar-state';
 
 interface ExportFooterProps {
   outputDir: string;
