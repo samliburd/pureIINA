@@ -128,3 +128,30 @@ export const WEBM_AUDIO_BITRATE_KBPS = 64;
 export function isValidWebmTargetSizeKb(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 100 && value <= 10_000_000;
 }
+
+/**
+ * ASS style applied to burned-in text subtitles (SRT, WebVTT, mov_text…), matching the
+ * author's mpv.conf. ASS/SSA tracks keep their own styling, as mpv does by default.
+ *
+ * mpv sizes are pixels at a 720-line window; FFmpeg renders non-ASS subtitles on a
+ * 288-line canvas (PlayResY 288) scaled to the frame, so sizes are multiplied by 0.4:
+ *   sub-font="Helvetica"                                     FontName=Helvetica
+ *   sub-font-size=32                                         FontSize=12.8
+ *   sub-color="#f8f8f8"                                      PrimaryColour=&H00F8F8F8 (&HAABBGGRR, 00 = opaque)
+ *   sub-border-size=0.5, sub-border-color=0/0/0/1           Outline=0.2, OutlineColour=&H00000000
+ *   sub-shadow-offset=1, sub-shadow-color=0/0/0/0.7         Shadow=0.4, BackColour=&H4C000000 (0.7 opacity)
+ *   sub-pos=94 (+ mpv's default sub-margin-y=22)             Alignment=2, MarginV=26 (6% of 288 + 22 × 0.4)
+ *   sub-use-margins=no                                       nothing: burned subtitles are always inside the video
+ */
+export const BURNED_SUBTITLE_FORCE_STYLE = [
+  "FontName=Helvetica",
+  "FontSize=12.8",
+  "PrimaryColour=&H00F8F8F8",
+  "OutlineColour=&H00000000",
+  "BackColour=&H4C000000",
+  "BorderStyle=1",
+  "Outline=0.2",
+  "Shadow=0.4",
+  "Alignment=2",
+  "MarginV=26",
+].join(",");

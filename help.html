@@ -258,7 +258,23 @@
       exports.
     </p>
 
-    <h2>4. Video Codecs & Hardware Acceleration</h2>
+    <h2>4. Burning Subtitles</h2>
+    <p>
+      Turn on <strong>Burn subtitles</strong> to render the subtitle track
+      selected in IINA into the exported video. Text subtitles (SRT, WebVTT,
+      mov_text) use a clean Helvetica style with a thin outline and soft
+      shadow; ASS/SSA subtitles keep their own styling. Subtitles stay in sync
+      with your trim range and stay inside a crop.
+    </p>
+    <p>
+      Works with external subtitle files and with subtitles embedded in local
+      video files. Image-based subtitles (PGS, VobSub, DVB) and subtitles from
+      online streams can't be burned in, and burning needs re-encoding, so it
+      doesn't work with Stream Copy. Your FFmpeg needs libass (Homebrew's
+      ffmpeg and the built-in download both include it).
+    </p>
+
+    <h2>5. Video Codecs & Hardware Acceleration</h2>
     <table>
       <thead>
         <tr>
@@ -315,7 +331,7 @@
       </tbody>
     </table>
 
-    <h2>5. FFmpeg Configuration & Provisioning</h2>
+    <h2>6. FFmpeg Configuration & Provisioning</h2>
     <p>pureIINA provides multiple methods to resolve an FFmpeg executable:</p>
     <ul>
       <li>
@@ -345,7 +361,7 @@
       </li>
     </ul>
 
-    <h2>6. Output Directory Precedence</h2>
+    <h2>7. Output Directory Precedence</h2>
     <p>
       When saving video clips, destination directories are resolved in the
       following order:

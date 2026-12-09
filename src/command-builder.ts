@@ -11,6 +11,7 @@ import {
 import { TimeUtils } from "./utils";
 import { AppState } from "./state";
 import { formatFFMPEGShellCommand, quoteShellArgument } from "./shell-command-format";
+import { buildSubtitleBurnFilters } from "./subtitle-burn";
 
 const { core } = iina;
 
@@ -130,6 +131,17 @@ export class FFMPEGCommandBuilder {
       filters.push(
         "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,sidedata=mode=delete",
       );
+    }
+
+    // After crop and tonemapping (subtitles stay inside the crop and aren't tonemapped),
+    // before GIF speed/fps and scaling (they apply to the subtitles too).
+    if (this.state.burnSubtitles) {
+      const subtitleTrack = this.state.getSelectedSubtitleTrack();
+      if (subtitleTrack && !subtitleTrack.blockedReason) {
+        filters.push(
+          ...buildSubtitleBurnFilters(subtitleTrack, TimeUtils.isoToSeconds(this.state.timeArr[0])),
+        );
+      }
     }
 
     if (isGif) {
@@ -310,6 +322,18 @@ export class FFMPEGCommandBuilder {
 
     if (this.state.useCrop && !isCopy && !this.state.normalizedCoordinates) {
       errors.push("Crop area must be selected when crop is enabled");
+    }
+
+    if (this.state.burnSubtitles) {
+      const isGifOrWebm = this.state.outputFormat === "gif" || this.state.outputFormat === "webm";
+      const subtitleTrack = this.state.getSelectedSubtitleTrack();
+      if (!subtitleTrack) {
+        errors.push("Burn subtitles is on but no subtitle track is selected");
+      } else if (subtitleTrack.blockedReason) {
+        errors.push(subtitleTrack.blockedReason);
+      } else if (isCopy && !isGifOrWebm) {
+        errors.push("Burning subtitles needs re-encoding; choose a codec other than Copy");
+      }
     }
 
     return errors;

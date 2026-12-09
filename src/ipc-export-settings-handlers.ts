@@ -80,6 +80,12 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
     broadcastClipboardCommand(ctx);
   });
 
+  onSidebarMessage("set-burn-subtitles", (data) => {
+    if (typeof data?.burnSubtitles !== "boolean") return;
+    appState.burnSubtitles = data.burnSubtitles;
+    broadcastClipboardCommand(ctx);
+  });
+
   onSidebarMessage("set-filename", (data) => {
     appState.outputFilename = data.filename;
     broadcastClipboardCommand(ctx);

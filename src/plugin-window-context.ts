@@ -2,6 +2,7 @@ import { AppState } from "./state";
 import { VideoProcessor } from "./processor";
 import { formatCropString } from "./crop-geometry";
 import { getVideoTrackInfo } from "./video-info";
+import { summarizeSubtitleTrack } from "./subtitle-burn";
 import { applyDebugCommandRewrite, isFFMPEGSetupPrompted, readFFMPEGPathPreference } from "./plugin-preferences";
 import { postToOverlay, postToSidebar } from "./plugin-ipc-bridge";
 import { IPCCropUpdateMessage, IPCSyncStateMessage, IPCUpdateMessage } from "./types";
@@ -121,6 +122,8 @@ export function buildSidebarSyncState(ctx: PluginWindowContext): IPCSyncStateMes
     outputDir: appState.outputDir ?? undefined,
     tlsVerify: appState.tlsVerify,
     ffmpegSetupPrompted: isFFMPEGSetupPrompted(),
+    burnSubtitles: appState.burnSubtitles,
+    subtitleTrack: summarizeSubtitleTrack(appState.getSelectedSubtitleTrack()),
   };
 }
 

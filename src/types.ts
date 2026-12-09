@@ -99,6 +99,9 @@ export interface IPCSyncStateMessage {
     outputDir?: string;
     tlsVerify?: boolean;
     ffmpegSetupPrompted?: boolean;
+    burnSubtitles?: boolean;
+    /** Selected subtitle track, or null when subtitles are off. */
+    subtitleTrack?: SubtitleBurnTrackSummary | null;
 }
 
 export interface IPCSetTLSVerifyMessage {
@@ -141,6 +144,18 @@ export interface IPCRevealOutputMessage {
 
 export interface IPCSetFilenameMessage {
     filename: string;
+}
+
+export interface IPCSetBurnSubtitlesMessage {
+    burnSubtitles: boolean;
+}
+
+/** The subtitle track mpv is showing, as offered for burn-in in the sidebar. */
+export interface SubtitleBurnTrackSummary {
+    label: string;
+    burnable: boolean;
+    /** Why the track can't be burned (only when burnable is false). */
+    reason?: string;
 }
 
 export interface IPCSetFFMPEGPathMessage {
@@ -220,6 +235,7 @@ export interface SidebarToBackendMessages {
     "reset-crop": EmptyIPCMessage;
     "set-crop-string": IPCSetCropStringMessage;
     "set-tls-verify": IPCSetTLSVerifyMessage;
+    "set-burn-subtitles": IPCSetBurnSubtitlesMessage;
     "set-filename": IPCSetFilenameMessage;
     "set-codec": IPCSetCodecMessage;
     "set-audio-codec": IPCSetAudioCodecMessage;

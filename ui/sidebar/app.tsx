@@ -23,6 +23,8 @@ import {
   QualityPreset,
   ScalePreset,
   IPCSetTLSVerifyMessage,
+  IPCSetBurnSubtitlesMessage,
+  SubtitleBurnTrackSummary,
   IPCUpdateMessage,
   IPCSeekMessage,
   IPCFrameStepMessage,
@@ -65,6 +67,8 @@ const App = () => {
   const [ffmpegPath, setFFMPEGPath] = useState('');
   const [ffmpegPathStatus, setFFMPEGPathStatus] = useState<{ valid: boolean; message: string } | null>(null);
   const [tlsVerify, setTlsVerify] = useState(true);
+  const [burnSubtitles, setBurnSubtitles] = useState(false);
+  const [subtitleTrack, setSubtitleTrack] = useState<SubtitleBurnTrackSummary | null>(null);
   const [inputFileUrl, setInputFileUrl] = useState('');
   const [outputDir, setOutputDir] = useState('');
   const [commandCopied, setCommandCopied] = useState(false);
@@ -148,6 +152,12 @@ const App = () => {
         }
         if (data.tlsVerify !== undefined) {
           setTlsVerify(data.tlsVerify);
+        }
+        if (typeof data.burnSubtitles === 'boolean') {
+          setBurnSubtitles(data.burnSubtitles);
+        }
+        if (data.subtitleTrack !== undefined) {
+          setSubtitleTrack(data.subtitleTrack);
         }
         if (data.inputFileUrl !== undefined) {
           setInputFileUrl(data.inputFileUrl);
@@ -623,6 +633,15 @@ const App = () => {
     if (window.iina) {
       const payload: IPCSetTLSVerifyMessage = { tlsVerify: checked };
       window.iina.postMessage('set-tls-verify', payload);
+    }
+  };
+
+  const handleBurnSubtitlesChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const checked = e.target.checked;
+    setBurnSubtitles(checked);
+    if (window.iina) {
+      const payload: IPCSetBurnSubtitlesMessage = { burnSubtitles: checked };
+      window.iina.postMessage('set-burn-subtitles', payload);
     }
   };
 
@@ -1171,6 +1190,39 @@ const App = () => {
           </div>
         </>
       )}
+
+      <div className="input-group">
+        <div className="checkbox-row">
+          <input
+            type="checkbox"
+            id="burn-subtitles"
+            checked={burnSubtitles}
+            onChange={handleBurnSubtitlesChange}
+            aria-describedby="burn-subtitles-status"
+            title="Render the subtitle track selected in IINA into the exported video"
+          />
+          <label htmlFor="burn-subtitles">Burn subtitles</label>
+        </div>
+        {burnSubtitles ? (
+          <div
+            id="burn-subtitles-status"
+            className={`field-status ${subtitleTrack && !subtitleTrack.burnable ? 'invalid' : ''}`}
+            role="status"
+          >
+            {subtitleTrack
+              ? subtitleTrack.burnable
+                ? subtitleTrack.label
+                : `${subtitleTrack.label}: ${subtitleTrack.reason ?? "can't be burned"}`
+              : 'No subtitle track selected in IINA'}
+          </div>
+        ) : null}
+      </div>
+
+      {burnSubtitles && codec === 'copy' && outputFormat !== 'gif' && outputFormat !== 'webm' ? (
+        <div className="warning-banner" role="alert">
+          Burning subtitles needs re-encoding. Switch Video Codec away from Stream Copy.
+        </div>
+      ) : null}
 
       {codec === 'copy' && outputFormat !== 'gif' && outputFormat !== 'webm' && (useCrop || scalePreset !== 'original') && (
         <div className="warning-banner" role="alert">

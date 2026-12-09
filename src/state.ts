@@ -5,6 +5,7 @@ import {
   readOutputDirPreference,
 } from "./plugin-preferences";
 import { TimeUtils } from "./utils";
+import { MpvTrackListEntry, SelectedSubtitleTrack, resolveSelectedSubtitleTrack } from "./subtitle-burn";
 import {
   Dimensions,
   Rect,
@@ -47,6 +48,8 @@ export class AppState {
   gifMaxDimension: number;
   webmTargetSizeKb: number;
   tlsVerify: boolean = true;
+  /** Burn the subtitle track selected in mpv into the export. Window-only, never persisted. */
+  burnSubtitles: boolean = false;
 
   constructor() {
     this.timeArr = [DEFAULT_START_TIME, this.getFormattedDuration()];
@@ -110,6 +113,17 @@ export class AppState {
       // Fallback to core.status.url
     }
     return fallback;
+  }
+
+  /** The subtitle track mpv is currently showing, resolved for burn-in, or null when subtitles are off. */
+  getSelectedSubtitleTrack(): SelectedSubtitleTrack | null {
+    try {
+      const tracks = mpv.getNative<MpvTrackListEntry[]>("track-list");
+      if (!Array.isArray(tracks)) return null;
+      return resolveSelectedSubtitleTrack(tracks, mpv.getString("sid") || "", this.getResolvedStreamInput());
+    } catch {
+      return null;
+    }
   }
 
   getExternalAudioStreamUrl(): string | null {

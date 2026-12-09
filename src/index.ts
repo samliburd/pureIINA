@@ -122,4 +122,11 @@ event.on("iina.window-loaded", () => {
   event.on("iina.window-fs.changed", rebroadcastVideoState);
   event.on("mpv.pause.changed", rebroadcastVideoState);
   event.on("mpv.eof-reached.changed", () => restartLoopPreviewAtEof(ctx));
+  // Subtitle selection or tracks changed: refresh the sidebar's burn control and the command.
+  const refreshSubtitleBurnState = () => {
+    postSidebarSyncState(ctx);
+    broadcastClipboardCommand(ctx);
+  };
+  event.on("mpv.sid.changed", refreshSubtitleBurnState);
+  event.on("mpv.track-list.changed", refreshSubtitleBurnState);
 });
