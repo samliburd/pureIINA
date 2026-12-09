@@ -2,6 +2,7 @@ import './sidebar.scss';
 import { copyTextToClipboard } from './clipboard-copy';
 import { DebugPanel } from './debug-panel';
 import { hasOutputFormatExtension, replaceOutputFormatExtension } from './output-filename-extension';
+import { keepIfUnchanged } from '../keep-if-unchanged';
 import { onBackendMessage, postToBackend } from '../webview-ipc';
 import React, { useState, useEffect, useRef, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
@@ -202,20 +203,22 @@ const App = () => {
     onBackendMessage(
       'video-update',
       (data: IPCUpdateMessage) => {
+        // Window moves and resizes repeat this message often: keep unchanged geometry objects
+        // so React skips the re-render.
         if (data.videoWidth > 0 && data.videoHeight > 0) {
-          setVideoDimensions({
-            width: data.videoWidth,
-            height: data.videoHeight,
-          });
+          const dimensions = { width: data.videoWidth, height: data.videoHeight };
+          setVideoDimensions((previous) => keepIfUnchanged(previous, dimensions));
         }
         if (data.videoFrame) {
-          setVideoFrame(data.videoFrame);
+          const frame = data.videoFrame;
+          setVideoFrame((previous) => keepIfUnchanged(previous, frame));
         }
         if (data.scale) {
           setVideoScale(data.scale);
         }
         if (data.offsetX !== undefined && data.offsetY !== undefined) {
-          setVideoOffset({ x: data.offsetX, y: data.offsetY });
+          const offset = { x: data.offsetX, y: data.offsetY };
+          setVideoOffset((previous) => keepIfUnchanged(previous, offset));
         }
         if (data.useCrop !== undefined) {
           setUseCrop(data.useCrop);

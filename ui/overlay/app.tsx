@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
+import { keepIfUnchanged } from "../keep-if-unchanged";
 import { onBackendMessage, postToBackend } from "../webview-ipc";
 
 const roundEven = (val: number): number => Math.round(val / 2) * 2;
@@ -23,13 +24,18 @@ const App: React.FC = () => {
 
     useEffect(() => {
         onBackendMessage("video-update", (data: IPCUpdateMessage) => {
-            if (data.videoFrame) setVideoFrame(data.videoFrame);
+            // Window moves and resizes repeat this message: keep unchanged objects (no re-render).
+            const frame = data.videoFrame;
+            if (frame) setVideoFrame((previous) => keepIfUnchanged(previous, frame));
             if (data.scale !== undefined) setVideoScale(data.scale);
             if (data.offsetX !== undefined) setOffsetX(data.offsetX);
             if (data.offsetY !== undefined) setOffsetY(data.offsetY);
             if (data.showHud !== undefined) setShowHud(data.showHud);
             if (data.previewCrop !== undefined) setPreviewCrop(data.previewCrop);
-            if (data.videoWidth && data.videoHeight) setVideoDimensions({ width: data.videoWidth, height: data.videoHeight });
+            if (data.videoWidth && data.videoHeight) {
+                const dimensions = { width: data.videoWidth, height: data.videoHeight };
+                setVideoDimensions((previous) => keepIfUnchanged(previous, dimensions));
+            }
         });
 
         onBackendMessage("crop-update", (data: IPCCropUpdateMessage) => {
