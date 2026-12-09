@@ -139,6 +139,7 @@ event.on("iina.window-loaded", () => {
         isPaused: core.status.paused,
         codec: appState.codec,
         inputFileUrl: appState.getInputUrl(),
+        outputDir: appState.outputDir,
         tlsVerify: appState.tlsVerify,
         ffmpegSetupPrompted: Boolean(preferences.get("ffmpeg_setup_prompted")),
     });
@@ -264,11 +265,11 @@ event.on("iina.window-loaded", () => {
         if (success) {
             currentFFMPEGPath = trimmedPath;
             core.osd(`FFMPEG Path set successfully`);
-            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath, valid: true });
             sidebar.postMessage("sync-state", buildSyncState());
         } else {
             core.osd(`Invalid FFMPEG path`);
-            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath, valid: false });
         }
     });
 
@@ -278,6 +279,7 @@ event.on("iina.window-loaded", () => {
                 appState.outputDir = newDir;
                 core.osd(`Output directory: ${newDir}`);
                 broadcastCommand();
+                sidebar.postMessage("sync-state", buildSyncState());
             }
         });
     });

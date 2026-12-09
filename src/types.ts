@@ -84,7 +84,9 @@ export interface IPCSyncStateMessage {
     isPaused: boolean;
     codec: VideoCodec;
     inputFileUrl?: string;
+    outputDir?: string;
     tlsVerify?: boolean;
+    ffmpegSetupPrompted?: boolean;
 }
 
 export interface IPCSetTLSVerifyMessage {
@@ -118,4 +120,18 @@ export interface IPCFFMPEGProgressMessage {
 export interface IPCFFMPEGResultMessage {
     message: string;
     error: boolean;
+}
+
+export interface IPCFFMPEGDownloadProgressMessage {
+    status: string;
+    step?: number;
+    totalSteps?: number;
+    done?: boolean;
+    error?: boolean;
+}
+
+export interface IPCFFMPEGPathsFoundMessage {
+    paths: string[];
+    autoSelected?: string | null;
+    fromSetup?: boolean;
 }

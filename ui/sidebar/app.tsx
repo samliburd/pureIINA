@@ -36,8 +36,11 @@ const App = () => {
   const [isPaused, setIsPaused] = useState(true);
   const [cropString, setCropString] = useState('');
   const [ffmpegPath, setFFMPEGPath] = useState('');
+  const [ffmpegPathStatus, setFFMPEGPathStatus] = useState<{ valid: boolean; message: string } | null>(null);
   const [tlsVerify, setTlsVerify] = useState(true);
   const [inputFileUrl, setInputFileUrl] = useState('');
+  const [outputDir, setOutputDir] = useState('');
+  const [commandCopied, setCommandCopied] = useState(false);
   const [isFFMPEGSectionCollapsed, setIsFFMPEGSectionCollapsed] = useState(true);
   const [ffmpegSetupPrompted, setFFMPEGSetupPrompted] = useState(true);
   const [isSearchingFFmpeg, setIsSearchingFFmpeg] = useState(false);
@@ -93,12 +96,20 @@ const App = () => {
         if (data.inputFileUrl !== undefined) {
           setInputFileUrl(data.inputFileUrl);
         }
+        if (data.outputDir !== undefined) {
+          setOutputDir(data.outputDir);
+        }
         if (data.ffmpegSetupPrompted !== undefined) {
           setFFMPEGSetupPrompted(data.ffmpegSetupPrompted);
         }
       });
-      window.iina.onMessage('ffmpeg-path-update', (data: { path: string | null }) => {
+      window.iina.onMessage('ffmpeg-path-update', (data: { path: string | null; valid?: boolean }) => {
         setFFMPEGPath(data.path || '');
+        if (data.valid === true) {
+          setFFMPEGPathStatus({ valid: true, message: 'FFmpeg binary verified & saved' });
+        } else if (data.valid === false) {
+          setFFMPEGPathStatus({ valid: false, message: 'FFmpeg binary not found at that path' });
+        }
       });
       window.iina.onMessage('crop-update', (data: IPCCropUpdateMessage) => {
         if (data.cropBox) {
@@ -409,6 +420,7 @@ const App = () => {
 
   const handleFFMPEGPathChange = (e: ChangeEvent<HTMLInputElement>) => {
     setFFMPEGPath(e.target.value);
+    setFFMPEGPathStatus(null);
     setFoundFFMPEGPaths(null);
     setDownloadProgress(null);
   };
@@ -485,6 +497,27 @@ const App = () => {
   const handleRunFFmpeg = () => {
     if (window.iina) {
       window.iina.postMessage('run-ffmpeg', {});
+    }
+  };
+
+  const handleCopyCommand = () => {
+    if (!command) return;
+    const markCopied = () => {
+      setCommandCopied(true);
+      window.setTimeout(() => setCommandCopied(false), 1800);
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(command).then(markCopied).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = command;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        markCopied();
+      });
     }
   };
 
@@ -598,8 +631,9 @@ const App = () => {
       </div>
 
       <div className="input-group">
-        <label>Output Filename</label>
+        <label htmlFor="output-filename-input">Output Filename</label>
         <input
+          id="output-filename-input"
           type="text"
           value={filename}
           onChange={handleFilenameChange}
@@ -625,10 +659,28 @@ const App = () => {
         </select>
       </div>
 
-      <div className="section-header" onClick={() => setIsFFMPEGSectionCollapsed(!isFFMPEGSectionCollapsed)} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <h3 style={{ margin: 0, fontSize: '0.9em', fontWeight: 'bold' }}>FFmpeg Settings</h3>
-        <span style={{fontFamily: 'Arial', fontWeight: 'normal' }}>{isFFMPEGSectionCollapsed ? '▼' : '▲'}</span>
-      </div>
+      <button
+        type="button"
+        className="section-toggle"
+        aria-expanded={!isFFMPEGSectionCollapsed}
+        onClick={() => setIsFFMPEGSectionCollapsed(!isFFMPEGSectionCollapsed)}
+      >
+        <span>FFmpeg Settings</span>
+        <svg
+          className={`section-chevron ${isFFMPEGSectionCollapsed ? '' : 'expanded'}`}
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
 
       {!isFFMPEGSectionCollapsed && (
         <div className="input-group ffmpeg-group">
@@ -643,6 +695,11 @@ const App = () => {
             className={`text-input ${ffmpegPath ? 'found' : ''}`}
             placeholder="/opt/homebrew/bin/ffmpeg"
           />
+          {ffmpegPathStatus && (
+            <div className={`field-status ${ffmpegPathStatus.valid ? 'valid' : 'invalid'}`} role="status">
+              {ffmpegPathStatus.message}
+            </div>
+          )}
           <div className="button-row ffmpeg-actions">
             <button
               type="button"
@@ -727,7 +784,7 @@ const App = () => {
 
       {useCrop && (
         <div className="input-group">
-        <label>
+        <label htmlFor="crop-string-input">
           Crop (W:H:X:Y)
           {videoDimensions && (
             <span className="dim-text">
@@ -737,6 +794,7 @@ const App = () => {
           )}
         </label>
         <input
+          id="crop-string-input"
           type="text"
           value={cropString}
           onChange={handleCropChange}
@@ -746,8 +804,9 @@ const App = () => {
         />
         <div className="crop-sliders">
           <div className="slider-row">
-            <span>X Offset</span>
+            <label htmlFor="crop-x-slider" className="slider-label">X Offset</label>
             <input
+              id="crop-x-slider"
               type="range"
               min="0"
               max={maxCropX}
@@ -759,8 +818,9 @@ const App = () => {
             <span className="slider-val">{cropX}</span>
           </div>
           <div className="slider-row">
-            <span>Y Offset</span>
+            <label htmlFor="crop-y-slider" className="slider-label">Y Offset</label>
             <input
+              id="crop-y-slider"
               type="range"
               min="0"
               max={maxCropY}
@@ -822,18 +882,22 @@ const App = () => {
         </button>
         </div>
       )}
-      <div className="button-group">
+      <div className="sidebar-footer">
         <div className="button-row">
-          <button onClick={handleSetOutputDir} className="action-btn">
+          <button type="button" onClick={handleSetOutputDir} className="action-btn">
             Set Output Dir
           </button>
-          <button onClick={handleShowCommand} className="action-btn">
+          <button type="button" onClick={handleShowCommand} className="action-btn">
             Show Command
           </button>
         </div>
+        <div className="output-dir-hint" title={outputDir || 'Default (same folder as video)'}>
+          Output: {outputDir || 'Default (video folder)'}
+        </div>
         <button
+          type="button"
           onClick={handleRunFFmpeg}
-          className="primary-btn"
+          className="primary-btn run-ffmpeg-btn"
           disabled={progress !== null}
         >
           {progress !== null ? 'Running...' : 'Run FFmpeg'}
@@ -854,6 +918,12 @@ const App = () => {
 
       {command && (
         <div className="command-display">
+          <div className="command-header">
+            <span>FFmpeg Command</span>
+            <button type="button" onClick={handleCopyCommand} className="copy-cmd-btn">
+              {commandCopied ? 'Copied!' : 'Copy'}
+            </button>
+          </div>
           <pre>{command}</pre>
         </div>
       )}
