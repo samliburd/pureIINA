@@ -193,3 +193,81 @@ export interface IPCFFMPEGTestResultMessage {
 export interface IPCFrameStepMessage {
     direction: "forward" | "backward";
 }
+
+/** Payload for channels that carry no data (the webviews send `{}`). */
+export type EmptyIPCMessage = Record<string, never>;
+
+/** Backend -> sidebar: the active FFmpeg path, plus whether a path the user just entered was valid. */
+export interface IPCFFMPEGPathUpdateMessage {
+    path: string | null;
+    valid?: boolean;
+}
+
+/** Sidebar -> backend: run `ffmpeg -version` on this path (or the active path when omitted). */
+export interface IPCTestFFMPEGMessage {
+    path?: string;
+}
+
+/**
+ * IPC channel map: messages the sidebar webview sends to the backend (`window.iina.postMessage`
+ * in ui/sidebar, `onSidebarMessage` in src). Add a channel here before handling it.
+ */
+export interface SidebarToBackendMessages {
+    "request-sync": EmptyIPCMessage;
+    "toggle-pause": EmptyIPCMessage;
+    "seek": IPCSeekMessage;
+    "frame-step": IPCFrameStepMessage;
+    "set-start-time": EmptyIPCMessage;
+    "set-end-time": EmptyIPCMessage;
+    "toggle-preview-loop": EmptyIPCMessage;
+    "toggle-crop": EmptyIPCMessage;
+    "toggle-preview-crop": EmptyIPCMessage;
+    "reset-crop": EmptyIPCMessage;
+    "set-crop-string": IPCSetCropStringMessage;
+    "set-tls-verify": IPCSetTLSVerifyMessage;
+    "set-filename": IPCSetFilenameMessage;
+    "set-codec": IPCSetCodecMessage;
+    "set-audio-codec": IPCSetAudioCodecMessage;
+    "set-output-format": IPCSetOutputFormatMessage;
+    "set-quality-preset": IPCSetQualityPresetMessage;
+    "set-scale-preset": IPCSetScalePresetMessage;
+    "set-gif-settings": IPCSetGifSettingsMessage;
+    "set-webm-target-size": IPCSetWebmTargetSizeMessage;
+    "set-output-dir": EmptyIPCMessage;
+    "reveal-output": IPCRevealOutputMessage;
+    "get-command": EmptyIPCMessage;
+    "run-ffmpeg": EmptyIPCMessage;
+    "set-ffmpeg-path": IPCSetFFMPEGPathMessage;
+    "test-find-ffmpeg": EmptyIPCMessage;
+    "search-ffmpeg-setup": EmptyIPCMessage;
+    "test-ffmpeg": IPCTestFFMPEGMessage;
+    "dismiss-ffmpeg-setup": EmptyIPCMessage;
+    "download-ffmpeg": EmptyIPCMessage;
+}
+
+/** IPC channel map: messages the backend sends to the sidebar webview (`postToSidebar`). */
+export interface BackendToSidebarMessages {
+    "video-update": IPCUpdateMessage;
+    "crop-update": IPCCropUpdateMessage;
+    "time-update": IPCTimeUpdateMessage;
+    "sync-state": IPCSyncStateMessage;
+    "command-result": IPCCommandResultMessage;
+    "ffmpeg-path-update": IPCFFMPEGPathUpdateMessage;
+    "ffmpeg-progress": IPCFFMPEGProgressMessage;
+    "ffmpeg-result": IPCFFMPEGResultMessage;
+    "ffmpeg-download-progress": IPCFFMPEGDownloadProgressMessage;
+    "ffmpeg-paths-found": IPCFFMPEGPathsFoundMessage;
+    "ffmpeg-test-result": IPCFFMPEGTestResultMessage;
+}
+
+/** IPC channel map: messages the overlay webview sends to the backend (`onOverlayMessage`). */
+export interface OverlayToBackendMessages {
+    "overlay-ready": EmptyIPCMessage;
+    "set-crop-string": IPCSetCropStringMessage;
+}
+
+/** IPC channel map: messages the backend sends to the overlay webview (`postToOverlay`). */
+export interface BackendToOverlayMessages {
+    "video-update": IPCUpdateMessage;
+    "crop-update": IPCCropUpdateMessage;
+}

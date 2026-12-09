@@ -29,6 +29,7 @@ import {
   IPCFFMPEGDownloadProgressMessage,
   IPCFFMPEGPathsFoundMessage,
   IPCFFMPEGTestResultMessage,
+  IPCFFMPEGPathUpdateMessage,
 } from '../../src/types';
 
 const App = () => {
@@ -158,7 +159,7 @@ const App = () => {
           setFFMPEGSetupPrompted(data.ffmpegSetupPrompted);
         }
       });
-      window.iina.onMessage('ffmpeg-path-update', (data: { path: string | null; valid?: boolean }) => {
+      window.iina.onMessage('ffmpeg-path-update', (data: IPCFFMPEGPathUpdateMessage) => {
         setFFMPEGPath(data.path || '');
         if (data.valid === true) {
           setFFMPEGPathStatus({ valid: true, message: 'FFmpeg binary verified & saved' });
