@@ -163,9 +163,18 @@ event.on("iina.window-loaded", () => {
         broadcastVideoState();
     });
 
+    const applyDebugCommandRewrite = (cmd: string): string => {
+        if (!Boolean(preferences.get("debug_mode"))) return cmd;
+        const findStr = preferences.get("debug_cmd_find");
+        if (typeof findStr !== "string" || findStr.length === 0) return cmd;
+        const replaceVal = preferences.get("debug_cmd_replace");
+        const replaceStr = typeof replaceVal === "string" ? replaceVal : "";
+        return cmd.split(findStr).join(replaceStr);
+    };
+
     const broadcastCommand = () => {
         const fn = appState.getResolvedStreamInput();
-        const cmd = videoProcessor.commandBuilder._buildClipboardCommand(fn);
+        const cmd = applyDebugCommandRewrite(videoProcessor.commandBuilder._buildClipboardCommand(fn));
         sidebar.postMessage("command-result", { command: cmd });
     };
 

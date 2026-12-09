@@ -164,7 +164,7 @@
   </style>
 </head>
 <body>
-  <h2>pureIINA Settings</h2>
+  <h2 id="settings-heading">pureIINA Settings</h2>
 
   <fieldset class="pref-group">
     <legend>FFmpeg</legend>
@@ -267,6 +267,49 @@
     </div>
   </fieldset>
 
+  <fieldset id="debug-prefs-group" class="pref-group" hidden>
+    <legend>Debug (Screenshot / Dev Only)</legend>
+
+    <div class="pref-section">
+      <label class="checkbox-container">
+        <input
+          type="checkbox"
+          id="debug_mode"
+          data-type="bool"
+          data-pref-key="debug_mode"
+        />
+        <span class="checkbox-text">Enable command display rewrite (Debug Mode)</span>
+      </label>
+      <p class="pref-help" style="margin-top: 4px; margin-left: 22px;">
+        Rewrites matching text in the sidebar's FFmpeg Command display only. Does not affect <code>Run FFmpeg</code> execution.
+      </p>
+    </div>
+
+    <div class="pref-section">
+      <label class="pref-label" for="debug_cmd_find">Find in Command Display</label>
+      <input
+        type="text"
+        id="debug_cmd_find"
+        data-pref-key="debug_cmd_find"
+        placeholder="/Users/username/Projects/pureIINA/"
+        spellcheck="false"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="pref-section">
+      <label class="pref-label" for="debug_cmd_replace">Replace With</label>
+      <input
+        type="text"
+        id="debug_cmd_replace"
+        data-pref-key="debug_cmd_replace"
+        placeholder="/pureIINA/"
+        spellcheck="false"
+        autocomplete="off"
+      />
+    </div>
+  </fieldset>
+
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       if (window.iina && window.iina.preferences) {
@@ -346,6 +389,46 @@
               updateSetupStatus(false);
             } catch (e) {
               console.error("Error resetting ffmpeg_setup_prompted", e);
+            }
+          });
+        }
+      }
+
+      var settingsHeading = document.getElementById("settings-heading");
+      var debugGroup = document.getElementById("debug-prefs-group");
+      if (debugGroup) {
+        if (window.iina && window.iina.preferences) {
+          try {
+            var currentDebug = window.iina.preferences.get("debug_mode", function (val) {
+              if (Boolean(val)) {
+                debugGroup.hidden = false;
+              }
+            });
+            if (currentDebug !== undefined && currentDebug !== null && typeof currentDebug !== "function" && Boolean(currentDebug)) {
+              debugGroup.hidden = false;
+            }
+          } catch (e) {
+            console.error("Error reading debug_mode", e);
+          }
+        }
+
+        if (settingsHeading) {
+          var headingClicks = 0;
+          var clickResetTimer = null;
+          settingsHeading.addEventListener("click", function (e) {
+            if (e.altKey) {
+              debugGroup.hidden = !debugGroup.hidden;
+              return;
+            }
+            headingClicks += 1;
+            clearTimeout(clickResetTimer);
+            if (headingClicks >= 5) {
+              headingClicks = 0;
+              debugGroup.hidden = !debugGroup.hidden;
+            } else {
+              clickResetTimer = setTimeout(function () {
+                headingClicks = 0;
+              }, 1500);
             }
           });
         }
