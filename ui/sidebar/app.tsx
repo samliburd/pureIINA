@@ -15,6 +15,7 @@ import {
   IPCSetTLSVerifyMessage,
   IPCUpdateMessage,
   IPCSeekMessage,
+  IPCFrameStepMessage,
   IPCFFMPEGDownloadProgressMessage,
   IPCFFMPEGPathsFoundMessage,
 } from '../../src/types';
@@ -240,6 +241,13 @@ const App = () => {
     if (window.iina) {
       const payload: IPCSeekMessage = { seconds };
       window.iina.postMessage('seek', payload);
+    }
+  };
+
+  const handleFrameStep = (direction: 'forward' | 'backward') => {
+    if (window.iina) {
+      const payload: IPCFrameStepMessage = { direction };
+      window.iina.postMessage('frame-step', payload);
     }
   };
 
@@ -562,6 +570,8 @@ const App = () => {
               onClick={handleSearchFFmpegSetup}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="action-btn"
+              aria-label="Search Mac for FFmpeg"
+              title="Search Homebrew, /usr/local, ~/.local/bin, ~/bin, and @data/bin"
             >
               {isSearchingFFmpeg ? 'Searching...' : 'Search Mac'}
             </button>
@@ -570,6 +580,8 @@ const App = () => {
               onClick={handleDownloadFFmpeg}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="primary-btn"
+              aria-label="Download and PGP-verify FFmpeg"
+              title="Download and PGP-verify the latest FFmpeg release from Evermeet"
             >
               {isDownloadingFFmpeg ? 'Downloading...' : 'Download FFmpeg'}
             </button>
@@ -594,44 +606,101 @@ const App = () => {
       )}
 
       <div className="time-controls">
-        <div className="time-row">
-          <button onClick={handleSetStart} className="action-btn start-end">
-            Set Start
-          </button>
-          <span>{startTime}</span>
+        <div className="time-bounds">
+          <div className="time-bound-card">
+            <span className="time-bound-label">Start</span>
+            <span className="time-value">{startTime}</span>
+            <button type="button" onClick={handleSetStart} className="action-btn start-end" aria-label="Set start time to current playback position" title="Set start time to current playback position">
+              Set Start
+            </button>
+          </div>
+          <div className="time-bound-card">
+            <span className="time-bound-label">End</span>
+            <span className={`time-value ${endTime === '-' ? 'placeholder' : ''}`}>
+              {endTime === '-' ? '--:--:--.---' : endTime}
+            </span>
+            <button type="button" onClick={handleSetEnd} className="action-btn start-end" aria-label="Set end time to current playback position" title="Set end time to current playback position">
+              Set End
+            </button>
+          </div>
         </div>
-        <div className="time-row">
-          <button onClick={handleSetEnd} className="action-btn start-end">
-            Set End
-          </button>
-          <span>{endTime}</span>
-        </div>
-        <div className="time-row playback-row">
-          <button
-            type="button"
-            onClick={() => handleSeek(-1)}
-            className="action-btn seek-btn"
-            aria-label="Go back 1 second"
-            title="Go back 1 second"
-          >
-            -1s
-          </button>
+        <div className="playback-row">
+          <div className="seek-group">
+            <button
+              type="button"
+              onClick={() => handleSeek(-5)}
+              className="action-btn seek-btn"
+              aria-label="Go back 5 seconds"
+              title="Go back 5 seconds"
+            >
+              -5s
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSeek(-1)}
+              className="action-btn seek-btn"
+              aria-label="Go back 1 second"
+              title="Go back 1 second"
+            >
+              -1s
+            </button>
+            <button
+              type="button"
+              onClick={() => handleFrameStep('backward')}
+              className="action-btn seek-btn"
+              aria-label="Go back 1 frame"
+              title="Go back 1 frame"
+            >
+              -1f
+            </button>
+          </div>
           <button
             type="button"
             onClick={handleTogglePause}
-            className="action-btn play-btn"
+            className={`action-btn play-btn ${!isPaused ? 'playing' : ''}`}
+            aria-label={isPaused ? 'Play' : 'Pause'}
+            title={isPaused ? 'Play' : 'Pause'}
           >
-            {isPaused ? 'Play' : 'Pause'}
+            {isPaused ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => handleSeek(1)}
-            className="action-btn seek-btn"
-            aria-label="Go forward 1 second"
-            title="Go forward 1 second"
-          >
-            +1s
-          </button>
+          <div className="seek-group">
+            <button
+              type="button"
+              onClick={() => handleFrameStep('forward')}
+              className="action-btn seek-btn"
+              aria-label="Go forward 1 frame"
+              title="Go forward 1 frame"
+            >
+              +1f
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSeek(1)}
+              className="action-btn seek-btn"
+              aria-label="Go forward 1 second"
+              title="Go forward 1 second"
+            >
+              +1s
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSeek(5)}
+              className="action-btn seek-btn"
+              aria-label="Go forward 5 seconds"
+              title="Go forward 5 seconds"
+            >
+              +5s
+            </button>
+          </div>
         </div>
         <button
           type="button"
@@ -639,6 +708,7 @@ const App = () => {
           aria-pressed={previewLoop}
           disabled={endTime === '-' || startTime === endTime}
           className={`preview-loop-btn ${previewLoop ? 'primary-btn' : 'action-btn'}`}
+          aria-label={previewLoop ? 'Disable preview loop' : 'Enable preview loop'}
           title="Loop playback between the selected start and end times"
         >
           {previewLoop ? 'Preview Loop: ON' : 'Preview Loop: OFF'}
@@ -655,6 +725,8 @@ const App = () => {
           onBlur={handleFilenameBlur}
           className="text-input"
           placeholder="e.g. output.mp4"
+          aria-label="Output filename"
+          title="Output filename (appends .mp4 if omitted)"
         />
       </div>
 
@@ -665,6 +737,8 @@ const App = () => {
           value={codec}
           onChange={handleCodecChange}
           className="text-input select-input"
+          aria-label="Video codec"
+          title="Select video encoder or stream copy"
         >
           <option value="x264">x264</option>
           <option value="x265">x265</option>
@@ -681,6 +755,8 @@ const App = () => {
           value={audioCodec}
           onChange={handleAudioCodecChange}
           className="text-input select-input"
+          aria-label="Audio codec"
+          title="Select audio encoder, stream copy, or no audio"
         >
           <option value="aac">AAC</option>
           <option value="copy">Copy</option>
@@ -695,6 +771,8 @@ const App = () => {
         type="button"
         className="section-toggle"
         aria-expanded={!isFFMPEGSectionCollapsed}
+        aria-label="Toggle FFmpeg settings"
+        title={isFFMPEGSectionCollapsed ? 'Show FFmpeg settings' : 'Hide FFmpeg settings'}
         onClick={() => setIsFFMPEGSectionCollapsed(!isFFMPEGSectionCollapsed)}
       >
         <span>FFmpeg Settings</span>
@@ -726,6 +804,8 @@ const App = () => {
             onKeyDown={handleFFMPEGPathKeyDown}
             className={`text-input ${ffmpegPath ? 'found' : ''}`}
             placeholder="/opt/homebrew/bin/ffmpeg"
+            aria-label="FFmpeg binary path"
+            title="Path to FFmpeg executable"
           />
           {ffmpegPathStatus && (
             <div className={`field-status ${ffmpegPathStatus.valid ? 'valid' : 'invalid'}`} role="status">
@@ -744,6 +824,8 @@ const App = () => {
               }}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="action-btn"
+              aria-label="Find FFmpeg binaries on this Mac"
+              title="Search common paths for FFmpeg"
             >
               {isSearchingFFmpeg ? 'Searching...' : 'Find ffmpeg'}
             </button>
@@ -755,6 +837,8 @@ const App = () => {
               }}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="action-btn"
+              aria-label="Download FFmpeg from Evermeet"
+              title="Download and PGP-verify FFmpeg into @data/bin"
             >
               {isDownloadingFFmpeg ? 'Downloading...' : 'Download ffmpeg'}
             </button>
@@ -781,6 +865,7 @@ const App = () => {
                     type="button"
                     onClick={() => handleSelectFoundFFmpegPath(p)}
                     className={`action-btn found-path-btn ${ffmpegPath === p ? 'active' : ''}`}
+                    aria-label={`Use FFmpeg binary ${p}`}
                     title="Use this FFmpeg binary"
                   >
                     {p}
@@ -798,6 +883,8 @@ const App = () => {
                 id="tls-verify"
                 checked={tlsVerify}
                 onChange={handleTLSVerifyChange}
+                aria-label="Verify TLS certificates for network streams"
+                title="Verify TLS certificates for HTTPS streams"
               />
               <label htmlFor="tls-verify">TLS verify</label>
             </div>
@@ -807,7 +894,11 @@ const App = () => {
 
       <div className="button-group">
         <button
+          type="button"
           onClick={handleToggleCrop}
+          aria-pressed={useCrop}
+          aria-label={useCrop ? 'Disable crop mode' : 'Enable crop mode'}
+          title="Toggle interactive video crop mode"
           className={useCrop ? 'primary-btn' : 'action-btn'}
         >
           {useCrop ? 'Crop Mode: ON' : 'Crop Mode: OFF'}
@@ -833,6 +924,8 @@ const App = () => {
           onBlur={handleCropBlur}
           className="text-input"
           placeholder="e.g. 1280:720:0:0"
+          aria-label="Crop dimensions W:H:X:Y"
+          title="Crop dimensions in Width:Height:X:Y format"
         />
         <div className="crop-sliders">
           <div className="slider-row">
@@ -846,6 +939,8 @@ const App = () => {
               onChange={handleSliderXChange}
               disabled={!isCropValid || !videoDimensions}
               className="crop-slider"
+              aria-label="Crop X offset"
+              title="Adjust horizontal crop offset"
             />
             <span className="slider-val">{cropX}</span>
           </div>
@@ -860,31 +955,39 @@ const App = () => {
               onChange={handleSliderYChange}
               disabled={!isCropValid || !videoDimensions}
               className="crop-slider"
+              aria-label="Crop Y offset"
+              title="Adjust vertical crop offset"
             />
             <span className="slider-val">{cropY}</span>
           </div>
         </div>
         <div className="button-row crop-actions">
           <button
+            type="button"
             onClick={handleSquareCrop}
             disabled={!videoDimensions || !isCropValid}
             className="action-btn"
+            aria-label="Set crop box to a square"
             title="Set crop box to a square using the largest dimension, keeping top-left corner"
           >
             Square
           </button>
           <button
+            type="button"
             onClick={handleOriginalAspectCrop}
             disabled={!videoDimensions || !isCropValid}
             className="action-btn"
+            aria-label="Set crop box to original video aspect ratio"
             title="Set crop box to original video aspect ratio, keeping top-left corner"
           >
             Orig Ratio
           </button>
           <button
+            type="button"
             onClick={handleResetCrop}
             disabled={!videoDimensions}
             className="action-btn"
+            aria-label="Reset crop box"
             title="Reset crop box"
           >
             Reset
@@ -897,6 +1000,7 @@ const App = () => {
           disabled={!videoDimensions}
           className="text-input select-input"
           aria-label="Common Aspect Ratios"
+          title="Select a preset crop aspect ratio"
         >
           <option value="">Aspect Ratio...</option>
           {['4:3', '5:4', '16:9', '16:10', '1:1', '3:2', '2.21:1', '2.35:1', '2.39:1'].map((ratio) => (
@@ -906,8 +1010,12 @@ const App = () => {
           ))}
         </select>
         <button
+          type="button"
           onClick={handleTogglePreviewCrop}
           disabled={!isCropValid}
+          aria-pressed={previewCrop}
+          aria-label={previewCrop ? 'Disable crop preview' : 'Enable crop preview'}
+          title="Preview cropped region on video"
           className={previewCrop ? 'primary-btn' : 'action-btn'}
         >
           {previewCrop ? 'Preview Crop: ON' : 'Preview Crop: OFF'}
@@ -916,10 +1024,22 @@ const App = () => {
       )}
       <div className="sidebar-footer">
         <div className="button-row">
-          <button type="button" onClick={handleSetOutputDir} className="action-btn">
+          <button
+            type="button"
+            onClick={handleSetOutputDir}
+            className="action-btn"
+            aria-label="Set output directory"
+            title="Choose folder for exported videos"
+          >
             Set Output Dir
           </button>
-          <button type="button" onClick={handleShowCommand} className="action-btn">
+          <button
+            type="button"
+            onClick={handleShowCommand}
+            className="action-btn"
+            aria-label="Show FFmpeg command"
+            title="Generate and display the FFmpeg command"
+          >
             Show Command
           </button>
         </div>
@@ -931,6 +1051,8 @@ const App = () => {
           onClick={handleRunFFmpeg}
           className="primary-btn run-ffmpeg-btn"
           disabled={progress !== null}
+          aria-label="Run FFmpeg export"
+          title="Export clip using the current settings"
         >
           {progress !== null ? 'Running...' : 'Run FFmpeg'}
         </button>
@@ -952,7 +1074,13 @@ const App = () => {
         <div className="command-display">
           <div className="command-header">
             <span>FFmpeg Command</span>
-            <button type="button" onClick={handleCopyCommand} className="copy-cmd-btn">
+            <button
+              type="button"
+              onClick={handleCopyCommand}
+              className="copy-cmd-btn"
+              aria-label="Copy FFmpeg command to clipboard"
+              title="Copy FFmpeg command"
+            >
               {commandCopied ? 'Copied!' : 'Copy'}
             </button>
           </div>

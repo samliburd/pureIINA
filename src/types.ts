@@ -148,3 +148,7 @@ export interface IPCFFMPEGPathsFoundMessage {
     autoSelected?: string | null;
     fromSetup?: boolean;
 }
+
+export interface IPCFrameStepMessage {
+    direction: "forward" | "backward";
+}

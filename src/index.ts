@@ -1,6 +1,6 @@
 import { AppState, VideoProcessor } from "./core";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
 import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath, downloadAndVerifyEvermeetFFMPEG } from "./helpers";
 import { isValidVideoCodec, isValidAudioCodec } from "./constants";
 
@@ -146,7 +146,7 @@ event.on("iina.window-loaded", () => {
         codec: appState.codec,
         audioCodec: appState.audioCodec,
         inputFileUrl: appState.getInputUrl(),
-        outputDir: appState.outputDir,
+        outputDir: appState.outputDir ?? undefined,
         tlsVerify: appState.tlsVerify,
         ffmpegSetupPrompted: Boolean(preferences.get("ffmpeg_setup_prompted")),
     });
@@ -219,6 +219,14 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("seek", (data: IPCSeekMessage) => {
         if (typeof data?.seconds === "number" && Number.isFinite(data.seconds)) {
             core.seek(data.seconds, true);
+        }
+    });
+
+    sidebar.onMessage("frame-step", (data: IPCFrameStepMessage) => {
+        if (data?.direction === "forward") {
+            mpv.command("frame-step", []);
+        } else if (data?.direction === "backward") {
+            mpv.command("frame-back-step", []);
         }
     });
 

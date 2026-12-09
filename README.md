@@ -53,20 +53,20 @@ cd pureIINA
 
 ### 2. Install Dependencies
 
-Install required dependencies using Yarn:
+Install required dependencies using `pnpm`:
 
 ```bash
-yarn install
+pnpm install
 ```
 
-_(Note: [`.yarnrc.yml`](./.yarnrc.yml) is pre-configured to support local `node_modules` and approved Git dependencies)._
+_(Note: [`pnpm-workspace.yaml`](./pnpm-workspace.yaml) configures `nodeLinker: hoisted` for Parcel v2 compatibility and `allowBuilds` for native dependencies)._
 
 ### 3. Build the Plugin
 
 Compile the background controller and React webview targets:
 
 ```bash
-yarn build
+pnpm build
 ```
 
 This compiles:
@@ -88,11 +88,12 @@ This compiles:
 
 ### Workflow 1: Precision Video Trimming
 
-1. Play, pause, or step `-1s` / `+1s` to find the desired beginning of your clip.
+1. Play, pause, or step `-5s` / `-1s` / `-1f` and `+1f` / `+1s` / `+5s` to find the desired beginning of your clip.
 2. Click **Set Start** in the sidebar. The start timestamp updates to the current playback time (`HH:MM:SS.mmm`).
 3. Scrub or step to the end of the scene and click **Set End**.
 4. Click **Preview Loop: OFF** to toggle **Preview Loop: ON** and continuously loop playback between your chosen start and end timestamps.
 5. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, `.mp4` is automatically appended.
+6. Choose your **Video Codec** (`x264`, `x265`, `h264_videotoolbox`, `hevc_videotoolbox`, or `Copy`) and **Audio Codec** (`AAC`, `Copy`, `ALAC`, `Opus`, `MP3`, or `None`).
 
 ### Workflow 2: Visual Framing with Live Crop Mode
 
@@ -122,15 +123,15 @@ You have two choices for encoding:
 2. A drawer reveals the complete, production-ready FFmpeg command with all trimming, cropping, colorimetry, and encoding flags applied:
 
 ```bash
-ffmpeg -ss 00:01:24.500 -to 00:01:48.200 -i "/Volumes/Media/Sample.mkv" \
-  -vf "crop=1280:720:320:180" \
-  -c:v libx264 -crf 17 -preset fast \
-  -c:a aac -ac 2 \
-  -map_metadata -1 -map_chapters -1 -movflags +faststart \
-  "/Volumes/Media/clip.mp4" && echo "/Volumes/Media/clip.mp4"
+ffmpeg -ss 00:01:24.500 -to 00:01:48.200 \
+-i /Volumes/Media/Sample.mkv \
+-vf "crop=1280:720:320:180" \
+-c:v libx264 -crf 17 -preset fast -c:a aac -ac 2 \
+-map_metadata -1 -map_chapters -1 -movflags +faststart \
+/Volumes/Media/clip.mp4 && echo /Volumes/Media/clip.mp4
 ```
 
-3. Copy and run it in any terminal window.
+3. Click **Copy** (or copy manually) and run it in any terminal window.
 
 ---
 
@@ -154,9 +155,13 @@ To modify or extend `pureIINA`:
 
 ```bash
 # Clean and build all distribution assets
-yarn build
+pnpm build
+
+# Lint HTML templates and type-check TypeScript
+pnpm lint
+pnpm exec tsc --noEmit
 
 # Run Parcel development servers for live webview inspection
-yarn serve-sidebar
-yarn serve-overlay
+pnpm serve-sidebar
+pnpm serve-overlay
 ```
