@@ -1,5 +1,5 @@
 import './sidebar.scss';
-import React, { useState, useEffect, ChangeEvent, FocusEvent } from 'react';
+import React, { useState, useEffect, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
   IPCTimeUpdateMessage,
   IPCSyncStateMessage,
@@ -13,6 +13,8 @@ import {
   IPCSetTLSVerifyMessage,
   IPCUpdateMessage,
   IPCSeekMessage,
+  IPCFFMPEGDownloadProgressMessage,
+  IPCFFMPEGPathsFoundMessage,
 } from '../../src/types';
 
 const App = () => {
@@ -37,13 +39,15 @@ const App = () => {
   const [tlsVerify, setTlsVerify] = useState(true);
   const [inputFileUrl, setInputFileUrl] = useState('');
   const [isFFMPEGSectionCollapsed, setIsFFMPEGSectionCollapsed] = useState(true);
-  const [isFFMPEGPathFocused, setIsFFMPEGPathFocused] = useState(false);
+  const [ffmpegSetupPrompted, setFFMPEGSetupPrompted] = useState(true);
+  const [isSearchingFFmpeg, setIsSearchingFFmpeg] = useState(false);
+  const [setupSearchMessage, setSetupSearchMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setIsFFMPEGSectionCollapsed(!!ffmpegPath);
   }, [ffmpegPath]);
   const [foundFFMPEGPaths, setFoundFFMPEGPaths] = useState<string[] | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<IPCFFMPEGDownloadProgressMessage | null>(null);
   const [videoDimensions, setVideoDimensions] = useState<{
     width: number;
     height: number;
@@ -88,6 +92,9 @@ const App = () => {
         }
         if (data.inputFileUrl !== undefined) {
           setInputFileUrl(data.inputFileUrl);
+        }
+        if (data.ffmpegSetupPrompted !== undefined) {
+          setFFMPEGSetupPrompted(data.ffmpegSetupPrompted);
         }
       });
       window.iina.onMessage('ffmpeg-path-update', (data: { path: string | null }) => {
@@ -162,15 +169,35 @@ const App = () => {
         }
       );
 
-      window.iina.onMessage('ffmpeg-paths-found', (data: { paths: string[] }) => {
+      window.iina.onMessage('ffmpeg-paths-found', (data: IPCFFMPEGPathsFoundMessage) => {
+        setIsSearchingFFmpeg(false);
         setFoundFFMPEGPaths(data.paths);
+        if (data.fromSetup) {
+          if (data.autoSelected) {
+            setSetupSearchMessage(`Found & selected FFmpeg: ${data.autoSelected}`);
+          } else {
+            setSetupSearchMessage('No existing FFmpeg found in Homebrew, /usr/local, ~/.local/bin, or ~/bin. You can download a verified release from Evermeet.');
+          }
+        }
       });
 
-      window.iina.onMessage('ffmpeg-download-progress', (data: { status: string }) => {
-        setDownloadProgress(data.status);
+      window.iina.onMessage('ffmpeg-download-progress', (data: IPCFFMPEGDownloadProgressMessage) => {
+        setDownloadProgress(data);
       });
 
       window.iina.postMessage('request-sync', {});
+
+      const syncOnFocus = () => {
+        if (!document.hidden && window.iina) {
+          window.iina.postMessage('request-sync', {});
+        }
+      };
+      window.addEventListener('focus', syncOnFocus);
+      document.addEventListener('visibilitychange', syncOnFocus);
+      return () => {
+        window.removeEventListener('focus', syncOnFocus);
+        document.removeEventListener('visibilitychange', syncOnFocus);
+      };
     }
   }, []);
 
@@ -392,6 +419,12 @@ const App = () => {
     }
   };
 
+  const handleFFMPEGPathKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.currentTarget.blur();
+    }
+  };
+
   const isNetworkUrl =
     inputFileUrl.toLowerCase().startsWith('http://') ||
     inputFileUrl.toLowerCase().startsWith('https://');
@@ -402,6 +435,44 @@ const App = () => {
     if (window.iina) {
       const payload: IPCSetTLSVerifyMessage = { tlsVerify: checked };
       window.iina.postMessage('set-tls-verify', payload);
+    }
+  };
+
+  const isDownloadingFFmpeg = Boolean(downloadProgress && !downloadProgress.done);
+
+  const handleSearchFFmpegSetup = () => {
+    setSetupSearchMessage('Searching Homebrew, /usr/local, ~/.local/bin, ~/bin, and @data/bin...');
+    setIsSearchingFFmpeg(true);
+    setDownloadProgress(null);
+    if (window.iina) {
+      window.iina.postMessage('search-ffmpeg-setup', {});
+    }
+  };
+
+  const handleDownloadFFmpeg = () => {
+    setSetupSearchMessage(null);
+    setDownloadProgress({
+      status: 'Starting Evermeet release lookup...',
+      step: 0,
+      totalSteps: 6,
+    });
+    if (window.iina) {
+      window.iina.postMessage('download-ffmpeg', {});
+    }
+  };
+
+  const handleDismissFFmpegSetup = () => {
+    setFFMPEGSetupPrompted(true);
+    setSetupSearchMessage(null);
+    if (window.iina) {
+      window.iina.postMessage('dismiss-ffmpeg-setup', {});
+    }
+  };
+
+  const handleSelectFoundFFmpegPath = (selectedPath: string) => {
+    setFFMPEGPath(selectedPath);
+    if (window.iina) {
+      window.iina.postMessage('set-ffmpeg-path', { path: selectedPath });
     }
   };
 
@@ -419,6 +490,61 @@ const App = () => {
 
   return (
     <div className="sidebar-container">
+      {!ffmpegSetupPrompted && (
+        <div className="ffmpeg-setup-card" role="region" aria-label="FFmpeg First-Time Setup">
+          <div className="setup-header">
+            <strong>FFmpeg Setup</strong>
+            <button
+              type="button"
+              onClick={handleDismissFFmpegSetup}
+              disabled={isDownloadingFFmpeg}
+              className="setup-dismiss-btn"
+              aria-label="Dismiss FFmpeg setup"
+              title="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="setup-desc">
+            Search your Mac (Homebrew, <code>/usr/local</code>, <code>~/.local/bin</code>, <code>~/bin</code>) for an installed <code>ffmpeg</code>, or download and PGP-verify the latest release from Evermeet into <code>@data/bin</code>.
+          </p>
+          <div className="setup-actions">
+            <button
+              type="button"
+              onClick={handleSearchFFmpegSetup}
+              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
+              className="action-btn"
+            >
+              {isSearchingFFmpeg ? 'Searching...' : 'Search Mac'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadFFmpeg}
+              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
+              className="primary-btn"
+            >
+              {isDownloadingFFmpeg ? 'Downloading...' : 'Download FFmpeg'}
+            </button>
+          </div>
+          {setupSearchMessage && (
+            <div className="setup-status">{setupSearchMessage}</div>
+          )}
+          {downloadProgress && (
+            <div className={`setup-progress ${downloadProgress.error ? 'error' : downloadProgress.done ? 'success' : ''}`}>
+              {typeof downloadProgress.step === 'number' && typeof downloadProgress.totalSteps === 'number' && downloadProgress.totalSteps > 0 && (
+                <div className="progress-bar-bg">
+                  <div
+                    className="progress-bar-fill"
+                    style={{ width: `${Math.min(100, Math.round((downloadProgress.step / downloadProgress.totalSteps) * 100))}%` }}
+                  />
+                </div>
+              )}
+              <div className="setup-status-text">{downloadProgress.status}</div>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="time-controls">
         <div className="time-row">
           <button onClick={handleSetStart} className="action-btn start-end">
@@ -505,65 +631,74 @@ const App = () => {
       </div>
 
       {!isFFMPEGSectionCollapsed && (
-        <div 
-          className="input-group ffmpeg-group"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-              setIsFFMPEGPathFocused(false);
-              setFoundFFMPEGPaths(null);
-              setDownloadProgress(null);
-            }
-          }}
-        >
-          <label>FFmpeg Path</label>
+        <div className="input-group ffmpeg-group">
+          <label htmlFor="ffmpeg-path-input">FFmpeg Path</label>
           <input
+            id="ffmpeg-path-input"
             type="text"
             value={ffmpegPath}
             onChange={handleFFMPEGPathChange}
-            onFocus={() => setIsFFMPEGPathFocused(true)}
             onBlur={handleFFMPEGPathBlur}
+            onKeyDown={handleFFMPEGPathKeyDown}
             className={`text-input ${ffmpegPath ? 'found' : ''}`}
-            placeholder="/usr/local/bin/ffmpeg"
+            placeholder="/opt/homebrew/bin/ffmpeg"
           />
-          {isFFMPEGPathFocused && (
+          <div className="button-row ffmpeg-actions">
             <button
-              onMouseDown={(e) => e.preventDefault()}
+              type="button"
               onClick={(e) => {
                 e.preventDefault();
+                setIsSearchingFFmpeg(true);
                 if (window.iina) {
                   window.iina.postMessage('test-find-ffmpeg', {});
                 }
               }}
+              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="action-btn"
-              style={{ marginTop: '8px' }}
             >
-              Find ffmpeg
+              {isSearchingFFmpeg ? 'Searching...' : 'Find ffmpeg'}
             </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                handleDownloadFFmpeg();
+              }}
+              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
+              className="action-btn"
+            >
+              {isDownloadingFFmpeg ? 'Downloading...' : 'Download ffmpeg'}
+            </button>
+          </div>
+          {downloadProgress && ffmpegSetupPrompted && (
+            <div className={`setup-progress ${downloadProgress.error ? 'error' : downloadProgress.done ? 'success' : ''}`}>
+              {typeof downloadProgress.step === 'number' && typeof downloadProgress.totalSteps === 'number' && downloadProgress.totalSteps > 0 && (
+                <div className="progress-bar-bg">
+                  <div
+                    className="progress-bar-fill"
+                    style={{ width: `${Math.min(100, Math.round((downloadProgress.step / downloadProgress.totalSteps) * 100))}%` }}
+                  />
+                </div>
+              )}
+              <div className="setup-status-text">{downloadProgress.status}</div>
+            </div>
           )}
           {foundFFMPEGPaths && (
-            <div style={{ marginTop: '8px' }}>
-              <textarea
-                readOnly
-                className="text-input"
-                value={foundFFMPEGPaths.length > 0 ? foundFFMPEGPaths.join('\n') : 'No ffmpeg paths found.'}
-                style={{ minHeight: '60px', resize: 'vertical', width: '100%', boxSizing: 'border-box' }}
-              />
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (window.iina) {
-                    window.iina.postMessage('download-ffmpeg', {});
-                  }
-                }}
-                className="action-btn"
-                style={{ marginTop: '8px', width: '100%' }}
-              >
-                Download ffmpeg
-              </button>
-              {downloadProgress && (
-                <div style={{ marginTop: '8px', fontSize: '0.9em', color: 'var(--text-color)', textAlign: 'left' }}>
-                  {downloadProgress}
-                </div>
+            <div className="found-paths-box">
+              {foundFFMPEGPaths.length > 0 ? (
+                foundFFMPEGPaths.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => handleSelectFoundFFmpegPath(p)}
+                    className={`action-btn found-path-btn ${ffmpegPath === p ? 'active' : ''}`}
+                    title="Use this FFmpeg binary"
+                  >
+                    {p}
+                  </button>
+                ))
+              ) : (
+                <div className="setup-status">No ffmpeg binaries found in search paths.</div>
               )}
             </div>
           )}

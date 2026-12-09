@@ -113,75 +113,143 @@
     .checkbox-text {
       font-weight: 500;
     }
+
+    .pref-btn {
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-color);
+      background: var(--input-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .pref-btn:hover {
+      border-color: var(--focus-ring);
+    }
+
+    .pref-status {
+      margin: 8px 0 0 0;
+      font-size: 11.5px;
+      color: var(--secondary-text);
+    }
+
+    .pref-group {
+      margin: 0 0 20px 0;
+      padding: 14px 16px 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: rgba(127, 127, 127, 0.04);
+    }
+
+    .pref-group:last-of-type {
+      margin-bottom: 0;
+    }
+
+    .pref-group > legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--secondary-text);
+    }
+
+    .pref-group .pref-section:last-child {
+      margin-bottom: 0;
+    }
   </style>
 </head>
 <body>
   <h2>pureIINA Settings</h2>
 
-  <!-- 1. FFmpeg Binary Path -->
-  <div class="pref-section">
-    <label class="pref-label" for="ffmpeg_path">FFmpeg Binary Path</label>
-    <p class="pref-help">
-      Optional custom path to an FFmpeg executable. If supplied, pureIINA will strictly prefer this binary over automatic system PATH discovery.
-      Typical paths: <code>/opt/homebrew/bin/ffmpeg</code> (Apple Silicon) or <code>/usr/local/bin/ffmpeg</code> (Intel).
-    </p>
-    <input
-      type="text"
-      id="ffmpeg_path"
-      data-pref-key="ffmpeg_path"
-      placeholder="Leave blank for automatic detection"
-      spellcheck="false"
-      autocomplete="off"
-    />
-  </div>
+  <fieldset class="pref-group">
+    <legend>FFmpeg</legend>
 
-  <!-- 2. Preferred Video Codec -->
-  <div class="pref-section">
-    <label class="pref-label" for="codec">Preferred Video Codec</label>
-    <p class="pref-help">
-      Default encoder for exported clips. Hardware codecs utilize Apple Silicon Media Engines for high-speed export with minimal CPU load.
-    </p>
-    <select id="codec" data-pref-key="codec">
-      <option value="x264">x264 (H.264 Software - Universal Compatibility, Default)</option>
-      <option value="x265">x265 (H.265 / HEVC Software - High Compression)</option>
-      <option value="h264_videotoolbox">h264_videotoolbox (Apple Silicon Hardware H.264)</option>
-      <option value="hevc_videotoolbox">hevc_videotoolbox (Apple Silicon Hardware HEVC)</option>
-      <option value="copy">Copy (Stream Copy - No Video Re-encoding)</option>
-    </select>
-  </div>
-
-  <!-- 3. Default Crop Mode -->
-  <div class="pref-section">
-    <label class="checkbox-container">
+    <!-- 1. FFmpeg Binary Path -->
+    <div class="pref-section">
+      <label class="pref-label" for="ffmpeg_path">FFmpeg Binary Path</label>
+      <p class="pref-help">
+        Optional custom path to an FFmpeg executable. If supplied, pureIINA will strictly prefer this binary over automatic system PATH discovery.
+        Typical paths: <code>/opt/homebrew/bin/ffmpeg</code> (Apple Silicon) or <code>/usr/local/bin/ffmpeg</code> (Intel).
+      </p>
       <input
-        type="checkbox"
-        id="crop_mode_default"
-        data-type="bool"
-        data-pref-key="crop_mode_default"
+        type="text"
+        id="ffmpeg_path"
+        data-pref-key="ffmpeg_path"
+        placeholder="Leave blank for automatic detection"
+        spellcheck="false"
+        autocomplete="off"
       />
-      <span class="checkbox-text">Enable crop mode by default</span>
-    </label>
-    <p class="pref-help" style="margin-top: 4px; margin-left: 22px;">
-      When enabled, the interactive video crop bounding box and HUD overlay will activate automatically whenever a video loads (default: disabled).
-    </p>
-  </div>
+    </div>
 
-  <!-- 4. Default Output Directory -->
-  <div class="pref-section">
-    <label class="pref-label" for="output_dir">Default Output Directory</label>
-    <p class="pref-help">
-      Optional absolute path to an export directory. If supplied, exported clips will be saved here instead of the input video's parent folder.
-      Can also be overridden per-session via the sidebar.
-    </p>
-    <input
-      type="text"
-      id="output_dir"
-      data-pref-key="output_dir"
-      placeholder="/Users/username/Movies/pureIINA"
-      spellcheck="false"
-      autocomplete="off"
-    />
-  </div>
+    <!-- 2. FFmpeg Setup & Download Prompt -->
+    <div class="pref-section">
+      <span class="pref-label">FFmpeg Setup &amp; Download Prompt</span>
+      <p class="pref-help">
+        Re-trigger the sidebar FFmpeg setup prompt to search your Mac or download and PGP-verify the latest FFmpeg release from Evermeet into <code>@data/bin</code>.
+      </p>
+      <button type="button" id="retrigger-ffmpeg-setup" class="pref-btn">
+        Show Download FFmpeg Prompt in Sidebar
+      </button>
+      <p id="ffmpeg-setup-status" class="pref-status"></p>
+    </div>
+  </fieldset>
+
+  <fieldset class="pref-group">
+    <legend>Export &amp; Behavior</legend>
+
+    <!-- 3. Preferred Video Codec -->
+    <div class="pref-section">
+      <label class="pref-label" for="codec">Preferred Video Codec</label>
+      <p class="pref-help">
+        Default encoder for exported clips. Hardware codecs utilize Apple Silicon Media Engines for high-speed export with minimal CPU load.
+      </p>
+      <select id="codec" data-pref-key="codec">
+        <option value="x264">x264 (H.264 Software - Universal Compatibility, Default)</option>
+        <option value="x265">x265 (H.265 / HEVC Software - High Compression)</option>
+        <option value="h264_videotoolbox">h264_videotoolbox (Apple Silicon Hardware H.264)</option>
+        <option value="hevc_videotoolbox">hevc_videotoolbox (Apple Silicon Hardware HEVC)</option>
+        <option value="copy">Copy (Stream Copy - No Video Re-encoding)</option>
+      </select>
+    </div>
+
+    <!-- 4. Default Crop Mode -->
+    <div class="pref-section">
+      <label class="checkbox-container">
+        <input
+          type="checkbox"
+          id="crop_mode_default"
+          data-type="bool"
+          data-pref-key="crop_mode_default"
+        />
+        <span class="checkbox-text">Enable crop mode by default</span>
+      </label>
+      <p class="pref-help" style="margin-top: 4px; margin-left: 22px;">
+        When enabled, the interactive video crop bounding box and HUD overlay will activate automatically whenever a video loads (default: disabled).
+      </p>
+    </div>
+
+    <!-- 5. Default Output Directory -->
+    <div class="pref-section">
+      <label class="pref-label" for="output_dir">Default Output Directory</label>
+      <p class="pref-help">
+        Optional absolute path to an export directory. If supplied, exported clips will be saved here instead of the input video's parent folder.
+        Can also be overridden per-session via the sidebar.
+      </p>
+      <input
+        type="text"
+        id="output_dir"
+        data-pref-key="output_dir"
+        placeholder="/Users/username/Movies/pureIINA"
+        spellcheck="false"
+        autocomplete="off"
+      />
+    </div>
+  </fieldset>
 
   <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -230,6 +298,41 @@
             el.addEventListener("blur", saveValue);
           }
         });
+
+        var retriggerBtn = document.getElementById("retrigger-ffmpeg-setup");
+        var statusEl = document.getElementById("ffmpeg-setup-status");
+
+        var updateSetupStatus = function (prompted) {
+          if (!statusEl) return;
+          statusEl.textContent = prompted
+            ? "Setup prompt is currently hidden. Click above to show the Search / Download FFmpeg buttons in the sidebar."
+            : "Setup prompt is active — open or focus the pureIINA sidebar to search or download FFmpeg.";
+        };
+
+        try {
+          var currentPrompted = preferences.get("ffmpeg_setup_prompted", function (val) {
+            updateSetupStatus(Boolean(val));
+          });
+          if (currentPrompted !== undefined && currentPrompted !== null && typeof currentPrompted !== "function") {
+            updateSetupStatus(Boolean(currentPrompted));
+          }
+        } catch (e) {
+          console.error("Error reading ffmpeg_setup_prompted", e);
+        }
+
+        if (retriggerBtn) {
+          retriggerBtn.addEventListener("click", function () {
+            try {
+              preferences.set("ffmpeg_setup_prompted", false);
+              if (typeof preferences.sync === "function") {
+                preferences.sync();
+              }
+              updateSetupStatus(false);
+            } catch (e) {
+              console.error("Error resetting ffmpeg_setup_prompted", e);
+            }
+          });
+        }
       }
     });
   </script>

@@ -1,7 +1,7 @@
 import { AppState, VideoProcessor } from "./core";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage } from "./types";
-import { findFFMPEGPath, setFFMPEGPath, downloadFFMPEG, unzip } from "./helpers";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
+import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath, downloadAndVerifyEvermeetFFMPEG } from "./helpers";
 import { isValidVideoCodec } from "./constants";
 
 const { core, event, utils, file, console, sidebar, mpv, overlay, preferences, menu } = iina;
@@ -111,12 +111,20 @@ event.on("iina.window-loaded", () => {
     sidebar.loadFile("dist/ui/sidebar/index.html");
     overlay.loadFile("dist/ui/overlay/index.html");
     
-    findFFMPEGPath().then((path) => {
-        if (path) {
-            currentFFMPEGPath = path;
-            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
-        }
-    });
+    const prefFFmpegPath = preferences.get("ffmpeg_path");
+    const setupPrompted = Boolean(preferences.get("ffmpeg_setup_prompted"));
+
+    if (typeof prefFFmpegPath === "string" && prefFFmpegPath.trim().length > 0 && file.exists(prefFFmpegPath.trim())) {
+        currentFFMPEGPath = prefFFmpegPath.trim();
+        sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+    } else if (setupPrompted) {
+        findFFMPEGPath().then((path) => {
+            if (path) {
+                currentFFMPEGPath = path;
+                sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+            }
+        });
+    }
 
     const buildSyncState = (): IPCSyncStateMessage => ({
         startTime: appState.timeArr[0],
@@ -132,6 +140,7 @@ event.on("iina.window-loaded", () => {
         codec: appState.codec,
         inputFileUrl: appState.getInputUrl(),
         tlsVerify: appState.tlsVerify,
+        ffmpegSetupPrompted: Boolean(preferences.get("ffmpeg_setup_prompted")),
     });
 
     const cropMenuItem = menu.item(
@@ -233,24 +242,34 @@ event.on("iina.window-loaded", () => {
         broadcastCommand();
     });
 
+    const syncPreferences = () => {
+        if (typeof preferences.sync === "function") {
+            preferences.sync();
+        }
+    };
+
     sidebar.onMessage("set-codec", (data: IPCSetCodecMessage) => {
         if (isValidVideoCodec(data.codec)) {
             appState.codec = data.codec;
             preferences.set("codec", data.codec);
             preferences.set("video_codec", data.codec);
+            syncPreferences();
             broadcastCommand();
         }
     });
 
     sidebar.onMessage("set-ffmpeg-path", (data: IPCSetFFMPEGPathMessage) => {
-        const success = setFFMPEGPath(data.path);
+        const trimmedPath = typeof data.path === "string" ? data.path.trim() : "";
+        const success = setFFMPEGPath(trimmedPath);
         if (success) {
-            currentFFMPEGPath = data.path;
+            currentFFMPEGPath = trimmedPath;
             core.osd(`FFMPEG Path set successfully`);
+            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+            sidebar.postMessage("sync-state", buildSyncState());
         } else {
             core.osd(`Invalid FFMPEG path`);
+            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
         }
-        sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
     });
 
     sidebar.onMessage("set-output-dir", () => {
@@ -312,54 +331,73 @@ event.on("iina.window-loaded", () => {
         void videoProcessor.executeFFMPEG(currentFFMPEGPath);
     });
 
-    sidebar.onMessage("test-find-ffmpeg", async () => {
+    const handleFindFFmpeg = async (fromSetup: boolean) => {
         try {
-            const dataBinPath = utils.resolvePath("@data/bin");
-            const { status, stdout } = await utils.exec("/bin/bash", [
-                "-ilc",
-                `export PATH=$PATH:$HOME/.local/bin:$HOME/miniconda3/envs/default/bin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:"${dataBinPath}" && which -a ffmpeg`
-            ]);
-            
-            if (status === 0 && stdout) {
-                // Split by newline and filter out any empty strings
-                const paths = stdout.split("\n").filter(p => p.trim().length > 0);
-                
-                // Remove duplicates by using Set
-                const uniquePaths = Array.from(new Set(paths));
-                
-                sidebar.postMessage("ffmpeg-paths-found", { paths: uniquePaths });
-            } else {
-                sidebar.postMessage("ffmpeg-paths-found", { paths: [] });
+            const paths = await findAllFFMPEGPaths();
+            let autoSelected: string | null = null;
+
+            if (fromSetup && paths.length > 0 && setFFMPEGPath(paths[0])) {
+                currentFFMPEGPath = paths[0];
+                autoSelected = paths[0];
+                sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+                sidebar.postMessage("sync-state", buildSyncState());
             }
+
+            const payload: IPCFFMPEGPathsFoundMessage = {
+                paths,
+                autoSelected,
+                fromSetup,
+            };
+            sidebar.postMessage("ffmpeg-paths-found", payload);
         } catch (error) {
             core.osd(`Error finding FFmpeg: ${error}`);
+            sidebar.postMessage("ffmpeg-paths-found", {
+                paths: [],
+                autoSelected: null,
+                fromSetup,
+            } as IPCFFMPEGPathsFoundMessage);
         }
+    };
+
+    sidebar.onMessage("test-find-ffmpeg", async () => {
+        await handleFindFFmpeg(false);
+    });
+
+    sidebar.onMessage("search-ffmpeg-setup", async () => {
+        await handleFindFFmpeg(true);
+    });
+
+    sidebar.onMessage("dismiss-ffmpeg-setup", () => {
+        preferences.set("ffmpeg_setup_prompted", true);
+        syncPreferences();
+        sidebar.postMessage("sync-state", buildSyncState());
     });
 
     sidebar.onMessage("download-ffmpeg", async () => {
-        sidebar.postMessage("ffmpeg-download-progress", { status: "Downloading FFmpeg (this may take a minute)..." });
-        
-        const downloaded = await downloadFFMPEG();
-        if (downloaded === true) {
-            sidebar.postMessage("ffmpeg-download-progress", { status: "Extracting FFmpeg..." });
-            
-            const unzipStatus = await unzip();
-            if (unzipStatus === 0) {
-                const binaryPath = utils.resolvePath("@data/bin/ffmpeg");
-                // Ensure executable permissions
-                await utils.exec("/bin/chmod", ["+x", binaryPath]);
-                
-                const success = setFFMPEGPath(binaryPath);
-                if (success) {
-                    currentFFMPEGPath = binaryPath;
-                    sidebar.postMessage("ffmpeg-download-progress", { status: "FFmpeg downloaded and installed successfully!" });
-                    sidebar.postMessage("ffmpeg-path-update", { path: binaryPath });
-                    return;
-                }
-            }
+        const result = await downloadAndVerifyEvermeetFFMPEG((status, step, totalSteps) => {
+            const payload: IPCFFMPEGDownloadProgressMessage = { status, step, totalSteps };
+            sidebar.postMessage("ffmpeg-download-progress", payload);
+        });
+
+        if (result.success && result.path) {
+            currentFFMPEGPath = result.path;
+            preferences.set("ffmpeg_setup_prompted", true);
+            sidebar.postMessage("ffmpeg-download-progress", {
+                status: `FFmpeg ${result.version || ""} verified (PGP + xattr) and installed!`.replace(/\s+/g, " "),
+                step: 6,
+                totalSteps: 6,
+                done: true,
+            } as IPCFFMPEGDownloadProgressMessage);
+            sidebar.postMessage("ffmpeg-path-update", { path: result.path });
+            sidebar.postMessage("sync-state", buildSyncState());
+            core.osd(`FFmpeg ${result.version || ""} ready`);
+        } else {
+            sidebar.postMessage("ffmpeg-download-progress", {
+                status: `Failed: ${result.error || "Unknown error"}`,
+                done: true,
+                error: true,
+            } as IPCFFMPEGDownloadProgressMessage);
         }
-        
-        sidebar.postMessage("ffmpeg-download-progress", { status: "Failed to download or install FFmpeg." });
     });
 
     event.on("iina.window-resized", broadcastVideoState);
