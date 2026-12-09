@@ -6,7 +6,7 @@
   "scripts": {
     "serve-sidebar": "parcel serve --target sidebar --dist-dir .parcel-serve/sidebar",
     "serve-overlay": "parcel serve --target overlay --dist-dir .parcel-serve/overlay",
-    "build": "rm -rf dist .parcel-cache && parcel build --target overlay --no-content-hash && parcel build --target sidebar --no-content-hash && parcel build --target entry --no-content-hash",
+    "build": "rm -rf dist .parcel-cache && parcel build --target overlay --no-content-hash && parcel build --target sidebar --no-content-hash && parcel build --target entry --no-content-hash && node tools/prune-webview-bundles.mjs",
     "lint": "eslint .",
     "lint:html": "eslint \"**/*.html\""
   },
