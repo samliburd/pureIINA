@@ -1,7 +1,7 @@
 import { AppState } from "./state";
 import { VideoProcessor } from "./processor";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetOutputFormatMessage, IPCSetQualityPresetMessage, IPCSetScalePresetMessage, IPCSetGifSettingsMessage, IPCSetWebmTargetSizeMessage, IPCRevealOutputMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetOutputFormatMessage, IPCSetQualityPresetMessage, IPCSetScalePresetMessage, IPCSetGifSettingsMessage, IPCSetWebmTargetSizeMessage, IPCRevealOutputMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage, IPCFFMPEGTestResultMessage } from "./types";
 import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath } from "./ffmpeg-discovery";
 import { downloadAndVerifyEvermeetFFMPEG } from "./ffmpeg-installer";
 import { getVideoTrackInfo, invalidateVideoTrackInfoCache } from "./video-info";
@@ -435,6 +435,50 @@ event.on("iina.window-loaded", () => {
 
     sidebar.onMessage("search-ffmpeg-setup", async () => {
         await handleFindFFmpeg(true);
+    });
+
+    sidebar.onMessage("test-ffmpeg", async (data: { path?: string }) => {
+        const targetPath =
+            (typeof data?.path === "string" && data.path.trim()) ||
+            currentFFMPEGPath ||
+            "";
+        if (!targetPath) {
+            sidebar.postMessage("ffmpeg-test-result", {
+                success: false,
+                message: "No FFmpeg binary selected.",
+            } as IPCFFMPEGTestResultMessage);
+            return;
+        }
+        if (!file.exists(targetPath)) {
+            sidebar.postMessage("ffmpeg-test-result", {
+                success: false,
+                message: `Binary not found at ${targetPath}`,
+            } as IPCFFMPEGTestResultMessage);
+            return;
+        }
+        try {
+            const { status, stdout, stderr } = await utils.exec(targetPath, ["-version"]);
+            if (isWindowClosing) return;
+            if (status === 0) {
+                const firstLine = (stdout || "").trim().split("\n")[0] || "FFmpeg executed successfully";
+                sidebar.postMessage("ffmpeg-test-result", {
+                    success: true,
+                    message: firstLine,
+                } as IPCFFMPEGTestResultMessage);
+            } else {
+                const errLine = (stderr || "Unknown execution error").trim().split("\n")[0];
+                sidebar.postMessage("ffmpeg-test-result", {
+                    success: false,
+                    message: `Failed (exit ${status}): ${errLine}`,
+                } as IPCFFMPEGTestResultMessage);
+            }
+        } catch (error: any) {
+            if (isWindowClosing) return;
+            sidebar.postMessage("ffmpeg-test-result", {
+                success: false,
+                message: `Failed: ${error?.message || error}`,
+            } as IPCFFMPEGTestResultMessage);
+        }
     });
 
     sidebar.onMessage("dismiss-ffmpeg-setup", () => {

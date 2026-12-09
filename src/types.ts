@@ -190,6 +190,11 @@ export interface IPCFFMPEGPathsFoundMessage {
     fromSetup?: boolean;
 }
 
+export interface IPCFFMPEGTestResultMessage {
+    success: boolean;
+    message: string;
+}
+
 export interface IPCFrameStepMessage {
     direction: "forward" | "backward";
 }

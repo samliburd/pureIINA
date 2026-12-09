@@ -28,6 +28,7 @@ import {
   IPCFrameStepMessage,
   IPCFFMPEGDownloadProgressMessage,
   IPCFFMPEGPathsFoundMessage,
+  IPCFFMPEGTestResultMessage,
 } from '../../src/types';
 
 const App = () => {
@@ -71,11 +72,10 @@ const App = () => {
   const [keepSetupCardOpen, setKeepSetupCardOpen] = useState(false);
   const [isSearchingFFmpeg, setIsSearchingFFmpeg] = useState(false);
   const [setupSearchMessage, setSetupSearchMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    setIsFFMPEGSectionCollapsed(!!ffmpegPath);
-  }, [ffmpegPath]);
+  const hasInitializedFFMPEGSection = useRef(false);
   const [foundFFMPEGPaths, setFoundFFMPEGPaths] = useState<string[] | null>(null);
+  const [isTestingFFmpeg, setIsTestingFFmpeg] = useState(false);
+  const [ffmpegTestResult, setFFMPEGTestResult] = useState<IPCFFMPEGTestResultMessage | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<IPCFFMPEGDownloadProgressMessage | null>(null);
   const [downloadSteps, setDownloadSteps] = useState<IPCFFMPEGDownloadProgressMessage[]>([]);
   const [videoDimensions, setVideoDimensions] = useState<{
@@ -112,6 +112,10 @@ const App = () => {
         }
         if (data.ffmpegPath) {
           setFFMPEGPath(data.ffmpegPath);
+        }
+        if (!hasInitializedFFMPEGSection.current) {
+          hasInitializedFFMPEGSection.current = true;
+          setIsFFMPEGSectionCollapsed(Boolean(data.ffmpegPath));
         }
         setIsPaused(data.isPaused);
         if (data.codec) {
@@ -260,6 +264,11 @@ const App = () => {
           }
           return [...prev, data];
         });
+      });
+
+      window.iina.onMessage('ffmpeg-test-result', (data: IPCFFMPEGTestResultMessage) => {
+        setIsTestingFFmpeg(false);
+        setFFMPEGTestResult(data);
       });
 
       window.iina.postMessage('request-sync', {});
@@ -697,8 +706,17 @@ const App = () => {
 
   const handleSelectFoundFFmpegPath = (selectedPath: string) => {
     setFFMPEGPath(selectedPath);
+    setFFMPEGTestResult(null);
     if (window.iina) {
       window.iina.postMessage('set-ffmpeg-path', { path: selectedPath });
+    }
+  };
+
+  const handleTestFFmpeg = () => {
+    setIsTestingFFmpeg(true);
+    setFFMPEGTestResult(null);
+    if (window.iina) {
+      window.iina.postMessage('test-ffmpeg', { path: ffmpegPath });
     }
   };
 
@@ -1239,18 +1257,48 @@ const App = () => {
           {foundFFMPEGPaths && (
             <div className="found-paths-box">
               {foundFFMPEGPaths.length > 0 ? (
-                foundFFMPEGPaths.map((p) => (
+                <>
+                  <div className="found-paths-list" role="radiogroup" aria-label="Detected FFmpeg binaries">
+                    {foundFFMPEGPaths.map((p) => {
+                      const isSelected = ffmpegPath === p;
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => handleSelectFoundFFmpegPath(p)}
+                          className={`found-path-option ${isSelected ? 'active' : ''}`}
+                          aria-label={`Use FFmpeg binary ${p}`}
+                          title="Select this FFmpeg binary"
+                        >
+                          <span className="found-path-indicator" aria-hidden="true">
+                            {isSelected ? '●' : '○'}
+                          </span>
+                          <span className="found-path-text">{p}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                   <button
-                    key={p}
                     type="button"
-                    onClick={() => handleSelectFoundFFmpegPath(p)}
-                    className={`action-btn found-path-btn ${ffmpegPath === p ? 'active' : ''}`}
-                    aria-label={`Use FFmpeg binary ${p}`}
-                    title="Use this FFmpeg binary"
+                    onClick={handleTestFFmpeg}
+                    disabled={!ffmpegPath.trim() || isTestingFFmpeg}
+                    className="action-btn test-ffmpeg-btn"
+                    aria-label="Test selected FFmpeg binary"
+                    title="Run ffmpeg -version on the selected binary"
                   >
-                    {p}
+                    {isTestingFFmpeg ? 'Testing...' : 'Test ffmpeg'}
                   </button>
-                ))
+                  {ffmpegTestResult && (
+                    <div
+                      className={`field-status ${ffmpegTestResult.success ? 'valid' : 'invalid'}`}
+                      role="status"
+                    >
+                      {ffmpegTestResult.success ? `✓ ${ffmpegTestResult.message}` : `✕ ${ffmpegTestResult.message}`}
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="setup-status">No ffmpeg binaries found in search paths.</div>
               )}
