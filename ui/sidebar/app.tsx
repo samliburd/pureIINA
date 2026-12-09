@@ -68,6 +68,7 @@ const App = () => {
   const [commandCopied, setCommandCopied] = useState(false);
   const [isFFMPEGSectionCollapsed, setIsFFMPEGSectionCollapsed] = useState(true);
   const [ffmpegSetupPrompted, setFFMPEGSetupPrompted] = useState(true);
+  const [keepSetupCardOpen, setKeepSetupCardOpen] = useState(false);
   const [isSearchingFFmpeg, setIsSearchingFFmpeg] = useState(false);
   const [setupSearchMessage, setSetupSearchMessage] = useState<string | null>(null);
 
@@ -76,6 +77,7 @@ const App = () => {
   }, [ffmpegPath]);
   const [foundFFMPEGPaths, setFoundFFMPEGPaths] = useState<string[] | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<IPCFFMPEGDownloadProgressMessage | null>(null);
+  const [downloadSteps, setDownloadSteps] = useState<IPCFFMPEGDownloadProgressMessage[]>([]);
   const [videoDimensions, setVideoDimensions] = useState<{
     width: number;
     height: number;
@@ -248,6 +250,16 @@ const App = () => {
 
       window.iina.onMessage('ffmpeg-download-progress', (data: IPCFFMPEGDownloadProgressMessage) => {
         setDownloadProgress(data);
+        setDownloadSteps((prev) => {
+          if (
+            prev.length > 0 &&
+            prev[prev.length - 1].status === data.status &&
+            Boolean(prev[prev.length - 1].done) === Boolean(data.done)
+          ) {
+            return prev;
+          }
+          return [...prev, data];
+        });
       });
 
       window.iina.postMessage('request-sync', {});
@@ -607,32 +619,80 @@ const App = () => {
   const isDownloadingFFmpeg = Boolean(downloadProgress && !downloadProgress.done);
 
   const handleSearchFFmpegSetup = () => {
+    if (!ffmpegSetupPrompted) {
+      setKeepSetupCardOpen(true);
+    }
     setSetupSearchMessage('Searching Homebrew, /usr/local, ~/.local/bin, ~/bin, and @data/bin...');
     setIsSearchingFFmpeg(true);
     setDownloadProgress(null);
+    setDownloadSteps([]);
     if (window.iina) {
       window.iina.postMessage('search-ffmpeg-setup', {});
     }
   };
 
-  const handleDownloadFFmpeg = () => {
+  const handleDownloadFFmpeg = (fromSetupCard = false) => {
+    if (fromSetupCard || !ffmpegSetupPrompted) {
+      setKeepSetupCardOpen(true);
+    }
     setSetupSearchMessage(null);
-    setDownloadProgress({
+    const initialStep: IPCFFMPEGDownloadProgressMessage = {
       status: 'Starting Evermeet release lookup...',
       step: 0,
       totalSteps: 6,
-    });
+    };
+    setDownloadProgress(initialStep);
+    setDownloadSteps([initialStep]);
     if (window.iina) {
       window.iina.postMessage('download-ffmpeg', {});
     }
   };
 
   const handleDismissFFmpegSetup = () => {
+    setKeepSetupCardOpen(false);
     setFFMPEGSetupPrompted(true);
     setSetupSearchMessage(null);
     if (window.iina) {
       window.iina.postMessage('dismiss-ffmpeg-setup', {});
     }
+  };
+
+  const renderDownloadProgress = () => {
+    if (!downloadProgress) return null;
+    const isComplete = Boolean(downloadProgress.done && !downloadProgress.error);
+    return (
+      <div className={`setup-progress ${downloadProgress.error ? 'error' : isComplete ? 'success' : ''}`}>
+        {typeof downloadProgress.step === 'number' &&
+          typeof downloadProgress.totalSteps === 'number' &&
+          downloadProgress.totalSteps > 0 && (
+            <div className="progress-bar-bg">
+              <div
+                className="progress-bar-fill"
+                style={{
+                  width: `${Math.min(100, Math.round((downloadProgress.step / downloadProgress.totalSteps) * 100))}%`,
+                }}
+              />
+            </div>
+          )}
+        <ul className="setup-steps-list" aria-live="polite">
+          {downloadSteps.map((item, idx) => {
+            const isLast = idx === downloadSteps.length - 1;
+            const stateClass = item.error
+              ? 'error'
+              : !isLast || isComplete
+                ? 'done'
+                : 'active';
+            const icon = item.error ? '✕' : stateClass === 'done' ? '✓' : '•';
+            return (
+              <li key={`${idx}-${item.status}`} className={`setup-step-item ${stateClass}`}>
+                <span className="setup-step-icon" aria-hidden="true">{icon}</span>
+                <span className="setup-step-text">{item.status}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
   };
 
   const handleSelectFoundFFmpegPath = (selectedPath: string) => {
@@ -684,7 +744,7 @@ const App = () => {
 
   return (
     <div className="sidebar-container">
-      {!ffmpegSetupPrompted && (
+      {(!ffmpegSetupPrompted || keepSetupCardOpen) && (
         <div className="ffmpeg-setup-card" role="region" aria-label="FFmpeg First-Time Setup">
           <div className="setup-header">
             <strong>FFmpeg Setup</strong>
@@ -715,7 +775,7 @@ const App = () => {
             </button>
             <button
               type="button"
-              onClick={handleDownloadFFmpeg}
+              onClick={() => handleDownloadFFmpeg(true)}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="primary-btn"
               aria-label="Download and PGP-verify FFmpeg"
@@ -727,19 +787,7 @@ const App = () => {
           {setupSearchMessage && (
             <div className="setup-status">{setupSearchMessage}</div>
           )}
-          {downloadProgress && (
-            <div className={`setup-progress ${downloadProgress.error ? 'error' : downloadProgress.done ? 'success' : ''}`}>
-              {typeof downloadProgress.step === 'number' && typeof downloadProgress.totalSteps === 'number' && downloadProgress.totalSteps > 0 && (
-                <div className="progress-bar-bg">
-                  <div
-                    className="progress-bar-fill"
-                    style={{ width: `${Math.min(100, Math.round((downloadProgress.step / downloadProgress.totalSteps) * 100))}%` }}
-                  />
-                </div>
-              )}
-              <div className="setup-status-text">{downloadProgress.status}</div>
-            </div>
-          )}
+          {renderDownloadProgress()}
         </div>
       )}
 
@@ -1187,19 +1235,7 @@ const App = () => {
               {isDownloadingFFmpeg ? 'Downloading...' : 'Download ffmpeg'}
             </button>
           </div>
-          {downloadProgress && ffmpegSetupPrompted && (
-            <div className={`setup-progress ${downloadProgress.error ? 'error' : downloadProgress.done ? 'success' : ''}`}>
-              {typeof downloadProgress.step === 'number' && typeof downloadProgress.totalSteps === 'number' && downloadProgress.totalSteps > 0 && (
-                <div className="progress-bar-bg">
-                  <div
-                    className="progress-bar-fill"
-                    style={{ width: `${Math.min(100, Math.round((downloadProgress.step / downloadProgress.totalSteps) * 100))}%` }}
-                  />
-                </div>
-              )}
-              <div className="setup-status-text">{downloadProgress.status}</div>
-            </div>
-          )}
+          {ffmpegSetupPrompted && !keepSetupCardOpen && renderDownloadProgress()}
           {foundFFMPEGPaths && (
             <div className="found-paths-box">
               {foundFFMPEGPaths.length > 0 ? (

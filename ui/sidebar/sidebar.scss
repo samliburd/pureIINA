@@ -190,12 +190,55 @@ button {
       }
     }
 
-    &.success .setup-status-text {
-      color: var(--success-color);
+    .setup-steps-list {
+      list-style: none;
+      margin: 2px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
 
-    &.error .setup-status-text {
-      color: var(--error-color);
+    .setup-step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text-secondary);
+
+      .setup-step-icon {
+        flex-shrink: 0;
+        width: 12px;
+        text-align: center;
+        font-weight: 600;
+      }
+
+      &.done {
+        color: var(--text-secondary);
+
+        .setup-step-icon {
+          color: var(--success-color);
+        }
+      }
+
+      &.active {
+        color: var(--text-primary);
+        font-weight: 500;
+
+        .setup-step-icon {
+          color: var(--accent);
+        }
+      }
+
+      &.error {
+        color: var(--error-color);
+      }
+    }
+
+    &.success .setup-step-item:last-child {
+      color: var(--success-color);
+      font-weight: 500;
     }
   }
 
