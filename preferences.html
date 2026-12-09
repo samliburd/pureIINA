@@ -217,6 +217,22 @@
       </select>
     </div>
 
+    <!-- 4. Preferred Audio Codec -->
+    <div class="pref-section">
+      <label class="pref-label" for="audio_codec">Preferred Audio Codec</label>
+      <p class="pref-help">
+        Default audio encoder for exported clips. Choose Copy for lossless passthrough of MP4-compatible tracks, or None to strip audio.
+      </p>
+      <select id="audio_codec" data-pref-key="audio_codec">
+        <option value="aac">AAC (Universal MP4 Compatibility, Default)</option>
+        <option value="copy">Copy (Stream Copy - No Audio Re-encoding)</option>
+        <option value="alac">ALAC (Apple Lossless)</option>
+        <option value="libopus">Opus (High-Efficiency Lossy)</option>
+        <option value="libmp3lame">MP3 (Legacy Compatibility)</option>
+        <option value="none">None (No Audio)</option>
+      </select>
+    </div>
+
     <!-- 4. Default Crop Mode -->
     <div class="pref-section">
       <label class="checkbox-container">

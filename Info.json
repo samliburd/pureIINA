@@ -2,7 +2,7 @@
   "name": "pureIINA",
   "identifier": "com.pureiina.io",
   "version": "1.0.0",
-  "description": "Interactive video crop, trim, tone-map, and export plugin for IINA (homage to pureMPV)",
+  "description": "Interactive video crop, trim, re-encode, tone-map, and export plugin for IINA (homage to pureMPV)",
   "author": {
     "name": "pureIINA",
     "email": "",
@@ -19,13 +19,15 @@
   "sidebarTab": {
     "name": "pureIINA"
   },
-  "allowedDomains": ["*"],
+  "allowedDomains": ["evermeet.cx"],
   "preferencesPage": "preferences.html",
   "helpPage": "help.html",
   "preferenceDefaults": {
     "ffmpeg_path": "",
     "codec": "x264",
+    "audio_codec": "aac",
     "crop_mode_default": false,
-    "output_dir": ""
+    "output_dir": "",
+    "ffmpeg_setup_prompted": false
   }
 }

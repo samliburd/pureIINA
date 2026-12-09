@@ -9,7 +9,9 @@ import {
   IPCSetCropStringMessage,
   IPCCropUpdateMessage,
   IPCSetCodecMessage,
+  IPCSetAudioCodecMessage,
   VideoCodec,
+  AudioCodec,
   IPCSetTLSVerifyMessage,
   IPCUpdateMessage,
   IPCSeekMessage,
@@ -22,6 +24,7 @@ const App = () => {
   const [endTime, setEndTime] = useState('-');
   const [filename, setFilename] = useState('');
   const [codec, setCodec] = useState<VideoCodec>('x264');
+  const [audioCodec, setAudioCodec] = useState<AudioCodec>('aac');
   const [command, setCommand] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [resultMessage, setResultMessage] = useState<{
@@ -89,6 +92,9 @@ const App = () => {
         setIsPaused(data.isPaused);
         if (data.codec) {
           setCodec(data.codec);
+        }
+        if (data.audioCodec) {
+          setAudioCodec(data.audioCodec);
         }
         if (data.tlsVerify !== undefined) {
           setTlsVerify(data.tlsVerify);
@@ -412,6 +418,15 @@ const App = () => {
     }
   };
 
+  const handleAudioCodecChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const newAudioCodec = e.target.value as AudioCodec;
+    setAudioCodec(newAudioCodec);
+    if (window.iina) {
+      const payload: IPCSetAudioCodecMessage = { audioCodec: newAudioCodec };
+      window.iina.postMessage('set-audio-codec', payload);
+    }
+  };
+
   const handleSetOutputDir = () => {
     if (window.iina) {
       window.iina.postMessage('set-output-dir', {});
@@ -656,6 +671,23 @@ const App = () => {
           <option value="h264_videotoolbox">h264_videotoolbox</option>
           <option value="hevc_videotoolbox">hevc_videotoolbox</option>
           <option value="copy">Copy</option>
+        </select>
+      </div>
+
+      <div className="input-group">
+        <label htmlFor="audio-codec-select">Audio Codec</label>
+        <select
+          id="audio-codec-select"
+          value={audioCodec}
+          onChange={handleAudioCodecChange}
+          className="text-input select-input"
+        >
+          <option value="aac">AAC</option>
+          <option value="copy">Copy</option>
+          <option value="alac">ALAC</option>
+          <option value="libopus">Opus</option>
+          <option value="libmp3lame">MP3</option>
+          <option value="none">None (No Audio)</option>
         </select>
       </div>
 

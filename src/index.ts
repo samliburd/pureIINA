@@ -1,8 +1,8 @@
 import { AppState, VideoProcessor } from "./core";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
 import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath, downloadAndVerifyEvermeetFFMPEG } from "./helpers";
-import { isValidVideoCodec } from "./constants";
+import { isValidVideoCodec, isValidAudioCodec } from "./constants";
 
 const { core, event, utils, file, console, sidebar, mpv, overlay, preferences, menu } = iina;
 
@@ -111,6 +111,11 @@ event.on("iina.window-loaded", () => {
     sidebar.loadFile("dist/ui/sidebar/index.html");
     overlay.loadFile("dist/ui/overlay/index.html");
     
+    let isWindowClosing = false;
+    event.on("iina.window-will-close", () => {
+        isWindowClosing = true;
+    });
+
     const prefFFmpegPath = preferences.get("ffmpeg_path");
     const setupPrompted = Boolean(preferences.get("ffmpeg_setup_prompted"));
 
@@ -119,6 +124,7 @@ event.on("iina.window-loaded", () => {
         sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
     } else if (setupPrompted) {
         findFFMPEGPath().then((path) => {
+            if (isWindowClosing) return;
             if (path) {
                 currentFFMPEGPath = path;
                 sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
@@ -138,18 +144,24 @@ event.on("iina.window-loaded", () => {
         ffmpegPath: currentFFMPEGPath,
         isPaused: core.status.paused,
         codec: appState.codec,
+        audioCodec: appState.audioCodec,
         inputFileUrl: appState.getInputUrl(),
         outputDir: appState.outputDir,
         tlsVerify: appState.tlsVerify,
         ffmpegSetupPrompted: Boolean(preferences.get("ffmpeg_setup_prompted")),
     });
 
+    const openSidebarMenuItem = menu.item("Open pureIINA Sidebar", () => {
+        sidebar.show();
+    });
+    menu.addItem(openSidebarMenuItem);
+
+    let lastCropMenuSelected = appState.useCrop;
     const cropMenuItem = menu.item(
         "Toggle Crop Mode",
         () => {
             videoProcessor.toggleCrop();
-            cropMenuItem.selected = appState.useCrop;
-            menu.forceUpdate();
+            syncCropMenuItem();
             broadcastVideoState();
             broadcastCommand();
             sidebar.postMessage("sync-state", buildSyncState());
@@ -158,7 +170,18 @@ event.on("iina.window-loaded", () => {
     );
     menu.addItem(cropMenuItem);
 
+    const syncCropMenuItem = () => {
+        if (isWindowClosing || lastCropMenuSelected === appState.useCrop) {
+            return;
+        }
+        lastCropMenuSelected = appState.useCrop;
+        cropMenuItem.selected = appState.useCrop;
+        menu.forceUpdate();
+    };
+
     event.on("iina.file-loaded", () => {
+        if (isWindowClosing) return;
+
         const duration = appState.getFormattedDuration();
         appState.startTime = "00:00:00.000";
         appState.timeArr[0] = "00:00:00.000";
@@ -172,8 +195,7 @@ event.on("iina.window-loaded", () => {
         const defaultCrop = preferences.get("crop_mode_default");
         appState.useCrop = Boolean(defaultCrop);
         appState.showHud = Boolean(defaultCrop);
-        cropMenuItem.selected = appState.useCrop;
-        menu.forceUpdate();
+        syncCropMenuItem();
 
         sidebar.postMessage("time-update", { type: "start", time: appState.timeArr[0] } as IPCTimeUpdateMessage);
         sidebar.postMessage("time-update", { type: "end", time: duration } as IPCTimeUpdateMessage);
@@ -259,6 +281,15 @@ event.on("iina.window-loaded", () => {
         }
     });
 
+    sidebar.onMessage("set-audio-codec", (data: IPCSetAudioCodecMessage) => {
+        if (isValidAudioCodec(data.audioCodec)) {
+            appState.audioCodec = data.audioCodec;
+            preferences.set("audio_codec", data.audioCodec);
+            syncPreferences();
+            broadcastCommand();
+        }
+    });
+
     sidebar.onMessage("set-ffmpeg-path", (data: IPCSetFFMPEGPathMessage) => {
         const trimmedPath = typeof data.path === "string" ? data.path.trim() : "";
         const success = setFFMPEGPath(trimmedPath);
@@ -286,16 +317,14 @@ event.on("iina.window-loaded", () => {
 
     sidebar.onMessage("toggle-crop", () => {
         videoProcessor.toggleCrop();
-        cropMenuItem.selected = appState.useCrop;
-        menu.forceUpdate();
+        syncCropMenuItem();
         broadcastVideoState();
         broadcastCommand();
     });
 
     sidebar.onMessage("toggle-preview-crop", () => {
         videoProcessor.togglePreviewCrop();
-        cropMenuItem.selected = appState.useCrop;
-        menu.forceUpdate();
+        syncCropMenuItem();
         broadcastVideoState();
     });
 

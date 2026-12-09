@@ -5,6 +5,14 @@ export type VideoCodec =
     | "hevc_videotoolbox"
     | "copy";
 
+export type AudioCodec =
+    | "aac"
+    | "copy"
+    | "alac"
+    | "libopus"
+    | "libmp3lame"
+    | "none";
+
 export interface Point {
     x: number;
     y: number;
@@ -83,6 +91,7 @@ export interface IPCSyncStateMessage {
     ffmpegPath: string | null;
     isPaused: boolean;
     codec: VideoCodec;
+    audioCodec?: AudioCodec;
     inputFileUrl?: string;
     outputDir?: string;
     tlsVerify?: boolean;
@@ -95,6 +104,10 @@ export interface IPCSetTLSVerifyMessage {
 
 export interface IPCSetCodecMessage {
     codec: VideoCodec;
+}
+
+export interface IPCSetAudioCodecMessage {
+    audioCodec: AudioCodec;
 }
 
 export interface IPCSetFilenameMessage {

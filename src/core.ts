@@ -7,10 +7,13 @@ import {
   DEFAULT_CODEC,
   CodecOptionConfig,
   isValidVideoCodec,
+  AUDIO_CODEC_CONFIGS,
+  DEFAULT_AUDIO_CODEC,
+  isValidAudioCodec,
 } from "./constants";
 import { TimeUtils, CoordinateUtils, UserPrompts } from "./utils";
 import * as helpers from "./helpers";
-import { Dimensions, Point, Rect, FFMPEGCommandResult, VideoCodec } from "./types";
+import { Dimensions, Point, Rect, FFMPEGCommandResult, VideoCodec, AudioCodec } from "./types";
 
 export class AppState {
   dimensions: Dimensions | null = null;
@@ -32,6 +35,7 @@ export class AppState {
   endTime: string;
   isHDR: boolean = false;
   codec: VideoCodec = DEFAULT_CODEC;
+  audioCodec: AudioCodec = DEFAULT_AUDIO_CODEC;
   tlsVerify: boolean = true;
 
   constructor() {
@@ -64,6 +68,13 @@ export class AppState {
       this.codec = savedCodec;
     } else {
       this.codec = DEFAULT_CODEC;
+    }
+
+    const savedAudioCodec = preferences.get("audio_codec");
+    if (isValidAudioCodec(savedAudioCodec)) {
+      this.audioCodec = savedAudioCodec;
+    } else {
+      this.audioCodec = DEFAULT_AUDIO_CODEC;
     }
   }
 
@@ -162,7 +173,7 @@ export class FFMPEGCommandBuilder {
     return filterString;
   }
 
-  private _buildEncodingArgs(finalOutputPath: string): string[] {
+  private _getEncodingArgGroups(): { codecArgs: string[]; miscArgs: string[] } {
     const codecConfig = this._getCodecConfig();
     const isCopy = Boolean(codecConfig.isCopy);
 
@@ -190,19 +201,25 @@ export class FFMPEGCommandBuilder {
           ...(codecConfig.tag ? ["-tag:v", codecConfig.tag] : []),
         ];
 
-    return [
-      ...videoArgs,
-      "-c:a",
-      FFMPEG_DEFAULTS.audioCodec,
-      "-ac",
-      "2",
+    const audioConfig =
+      AUDIO_CODEC_CONFIGS[this.state.audioCodec] ||
+      AUDIO_CODEC_CONFIGS[DEFAULT_AUDIO_CODEC];
+
+    const codecArgs = [...videoArgs, ...audioConfig.args];
+    const miscArgs = [
       "-map_metadata",
       "-1",
       "-map_chapters",
       "-1",
       ...(isCopy ? [] : ["-movflags", "+faststart"]),
-      finalOutputPath,
     ];
+
+    return { codecArgs, miscArgs };
+  }
+
+  private _buildEncodingArgs(finalOutputPath: string): string[] {
+    const { codecArgs, miscArgs } = this._getEncodingArgGroups();
+    return [...codecArgs, ...miscArgs, finalOutputPath];
   }
 
   validate(): string[] {
@@ -285,7 +302,6 @@ export class FFMPEGCommandBuilder {
     const escapedFilename = filename.replace(REGEX_WHITESPACE, "\\ ");
     const isCopy = Boolean(this._getCodecConfig().isCopy);
     const filterString = this._buildFilterString(isCopy);
-    const cropFilter = filterString ? `-vf "${filterString}" \\` : "\\";
 
     const resolvedOutputDir = this.state.getResolvedOutputDir() || "";
     const basePath = resolvedOutputDir ? `${resolvedOutputDir}/` : "";
@@ -296,9 +312,18 @@ export class FFMPEGCommandBuilder {
 
     const isNetwork = this._isNetworkInput(filename);
     const tlsOption = (!this.state.tlsVerify && isNetwork) ? "-tls_verify 0 " : "";
-    const encodingArgs = this._buildEncodingArgs(finalOutputPath).join(" ");
+    const { codecArgs, miscArgs } = this._getEncodingArgGroups();
 
-    return `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} -i ${escapedFilename} ${cropFilter}\n${encodingArgs} && echo ${finalOutputPath}`;
+    const lines = [
+      `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
+      `-i ${escapedFilename} \\`,
+      ...(filterString ? [`-vf "${filterString}" \\`] : []),
+      `${codecArgs.join(" ")} \\`,
+      `${miscArgs.join(" ")} \\`,
+      `${finalOutputPath} && echo ${finalOutputPath}`,
+    ];
+
+    return lines.join("\n");
   }
 }
 
