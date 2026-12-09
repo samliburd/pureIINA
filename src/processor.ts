@@ -1,4 +1,5 @@
-import { TimeUtils, CoordinateUtils } from "./utils";
+import { TimeUtils } from "./utils";
+import { alignCropRectToEvenBounds, formatCropString, parseCropString } from "./crop-geometry";
 import { logger, callFFMPEG } from "./ffmpeg-runner";
 import { AppState } from "./state";
 import { FFMPEGCommandBuilder } from "./command-builder";
@@ -176,7 +177,7 @@ export class VideoProcessor {
       this.state.showHud = true;
     }
 
-    const parsedCrop = CoordinateUtils.parseCropString(cropStr);
+    const parsedCrop = parseCropString(cropStr);
 
     if (!parsedCrop) {
       core.osd(
@@ -207,17 +208,10 @@ export class VideoProcessor {
       );
       return false;
     }
-    const toEven = (val: number) => Math.round(val / 2) * 2;
-    parsedCrop.width = toEven(parsedCrop.width);
-    parsedCrop.height = toEven(parsedCrop.height);
-    parsedCrop.x = toEven(parsedCrop.x);
-    parsedCrop.y = toEven(parsedCrop.y);
+    const alignedCrop = alignCropRectToEvenBounds(parsedCrop, this.state.dimensions);
+    this.state.normalizedCoordinates = alignedCrop;
 
-    this.state.normalizedCoordinates = parsedCrop;
-
-    core.osd(
-      `Crop set to: ${parsedCrop.width}:${parsedCrop.height}:${parsedCrop.x}:${parsedCrop.y}`,
-    );
+    core.osd(`Crop set to: ${formatCropString(alignedCrop)}`);
     return true;
   }
 

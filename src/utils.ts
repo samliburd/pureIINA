@@ -1,6 +1,5 @@
 const { core, utils } = iina;
 import { FFMPEG_DEFAULTS } from "./constants";
-import { Point, Rect } from "./types";
 
 export class TimeUtils {
   static secondsToISO(time: number): string {
@@ -18,38 +17,6 @@ export class TimeUtils {
     const s = parseFloat(parts[2]);
     return h * 3600 + m * 60 + s;
   }
-}
-
-export class CoordinateUtils {
-
-
-  static parseCropString(cropString: string): Rect | null {
-    const parts = cropString.split(":");
-    if (parts.length !== 4) {
-      return null;
-    }
-
-    const [width, height, x, y] = parts.map((part) =>
-      parseInt(part.trim(), 10),
-    );
-
-    if (parts.some((part) => isNaN(parseInt(part.trim(), 10)))) {
-      return null;
-    }
-
-    return { width, height, x, y };
-  }
-
-  static cropToCoordsString(normalizedCoordinates: Rect | null): string {
-    if (!normalizedCoordinates) {
-      return "0:0:0:0";
-    }
-    return `${normalizedCoordinates.width}:${normalizedCoordinates.height}:${normalizedCoordinates.x}:${normalizedCoordinates.y}`;
-  }
-
-
-
-  // (getRectangleCoordinates, getNormalizedCoordinates, etc.)
 }
 
 export class UserPrompts {

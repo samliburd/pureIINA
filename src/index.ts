@@ -1,6 +1,7 @@
 import { AppState } from "./state";
 import { VideoProcessor } from "./processor";
-import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
+import { TimeUtils, UserPrompts } from "./utils";
+import { formatCropString } from "./crop-geometry";
 import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetOutputFormatMessage, IPCSetQualityPresetMessage, IPCSetScalePresetMessage, IPCSetGifSettingsMessage, IPCSetWebmTargetSizeMessage, IPCRevealOutputMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage, IPCFFMPEGTestResultMessage } from "./types";
 import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath } from "./ffmpeg-discovery";
 import { downloadAndVerifyEvermeetFFMPEG } from "./ffmpeg-installer";
@@ -88,7 +89,7 @@ event.on("iina.window-loaded", () => {
         endTime: appState.timeArr[1],
         filename: appState.outputFilename,
         useCrop: appState.useCrop,
-        cropString: CoordinateUtils.cropToCoordsString(appState.normalizedCoordinates) || "",
+        cropString: appState.normalizedCoordinates ? formatCropString(appState.normalizedCoordinates) : "",
         showHud: appState.showHud,
         previewCrop: appState.previewCrop,
         previewLoop: appState.previewLoop,
