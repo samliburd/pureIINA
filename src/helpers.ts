@@ -321,21 +321,27 @@ export function setFFMPEGPath(newPath: string): boolean {
 export async function callFFMPEG(
   ffmpegPath: string,
   options: string[],
-  onProgress?: (timeUs: number) => void
+  onProgress?: (timeUs: number) => void,
+  onTick?: () => void
 ): Promise<{ status: number; stdout: string; stderr: string }> {
   let ffmpegOptions = ["-nostdin", "-hide_banner", "-loglevel", "warning", "-y"];
-  if (onProgress) {
+  if (onProgress || onTick) {
     ffmpegOptions = [...ffmpegOptions, "-progress", "-", "-nostats"];
   }
 
   console.log([...ffmpegOptions, ...options]);
   try {
     let stdoutHook = undefined;
-    if (onProgress) {
+    if (onProgress || onTick) {
       stdoutHook = (chunk: string) => {
-        const match = chunk.match(/out_time_us=(\d+)/);
-        if (match && match[1]) {
-          onProgress(parseInt(match[1], 10));
+        if (onProgress) {
+          const match = chunk.match(/out_time_us=(\d+)/);
+          if (match && match[1]) {
+            onProgress(parseInt(match[1], 10));
+          }
+        }
+        if (onTick && /progress=continue/.test(chunk)) {
+          onTick();
         }
       };
     }

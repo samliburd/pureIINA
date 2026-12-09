@@ -26,6 +26,13 @@
     "ffmpeg_path": "",
     "codec": "x264",
     "audio_codec": "aac",
+    "output_format": "mp4",
+    "quality_preset": "high",
+    "scale_preset": "original",
+    "gif_fps": 15,
+    "gif_speed": 1,
+    "gif_max_dimension": 540,
+    "webm_target_size_kb": 4000,
     "crop_mode_default": false,
     "output_dir": "",
     "ffmpeg_setup_prompted": false

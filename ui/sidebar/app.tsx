@@ -1,5 +1,5 @@
 import './sidebar.scss';
-import React, { useState, useEffect, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
+import React, { useState, useEffect, useRef, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
   IPCTimeUpdateMessage,
   IPCSyncStateMessage,
@@ -10,8 +10,18 @@ import {
   IPCCropUpdateMessage,
   IPCSetCodecMessage,
   IPCSetAudioCodecMessage,
+  IPCSetOutputFormatMessage,
+  IPCSetQualityPresetMessage,
+  IPCSetScalePresetMessage,
+  IPCSetGifSettingsMessage,
+  IPCSetWebmTargetSizeMessage,
+  IPCRevealOutputMessage,
+  IPCFFMPEGResultMessage,
   VideoCodec,
   AudioCodec,
+  OutputFormat,
+  QualityPreset,
+  ScalePreset,
   IPCSetTLSVerifyMessage,
   IPCUpdateMessage,
   IPCSeekMessage,
@@ -26,11 +36,22 @@ const App = () => {
   const [filename, setFilename] = useState('');
   const [codec, setCodec] = useState<VideoCodec>('x264');
   const [audioCodec, setAudioCodec] = useState<AudioCodec>('aac');
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>('mp4');
+  const [qualityPreset, setQualityPreset] = useState<QualityPreset>('high');
+  const [scalePreset, setScalePreset] = useState<ScalePreset>('original');
+  const [gifFps, setGifFps] = useState<number>(15);
+  const [gifSpeed, setGifSpeed] = useState<number>(1);
+  const [gifMaxDimension, setGifMaxDimension] = useState<number>(540);
+  const [webmTargetSizeKb, setWebmTargetSizeKb] = useState<number>(4000);
   const [command, setCommand] = useState<string | null>(null);
+  const [showCommand, setShowCommand] = useState(false);
+  const hasAutoShownCommandRef = useRef(false);
   const [progress, setProgress] = useState<number | null>(null);
+  const [progressLabel, setProgressLabel] = useState<string | null>(null);
   const [resultMessage, setResultMessage] = useState<{
     text: string;
     error: boolean;
+    outputPath?: string;
   } | null>(null);
   const [useCrop, setUseCrop] = useState(false);
   const [showHud, setShowHud] = useState(false);
@@ -97,6 +118,27 @@ const App = () => {
         if (data.audioCodec) {
           setAudioCodec(data.audioCodec);
         }
+        if (data.outputFormat) {
+          setOutputFormat(data.outputFormat);
+        }
+        if (data.qualityPreset) {
+          setQualityPreset(data.qualityPreset);
+        }
+        if (data.scalePreset) {
+          setScalePreset(data.scalePreset);
+        }
+        if (typeof data.gifFps === 'number') {
+          setGifFps(data.gifFps);
+        }
+        if (typeof data.gifSpeed === 'number') {
+          setGifSpeed(data.gifSpeed);
+        }
+        if (typeof data.gifMaxDimension === 'number') {
+          setGifMaxDimension(data.gifMaxDimension);
+        }
+        if (typeof data.webmTargetSizeKb === 'number') {
+          setWebmTargetSizeKb(data.webmTargetSizeKb);
+        }
         if (data.tlsVerify !== undefined) {
           setTlsVerify(data.tlsVerify);
         }
@@ -131,12 +173,17 @@ const App = () => {
         'command-result',
         (data: IPCCommandResultMessage) => {
           setCommand(data.command);
+          if (!hasAutoShownCommandRef.current) {
+            hasAutoShownCommandRef.current = true;
+            setShowCommand(true);
+          }
         }
       );
       window.iina.onMessage(
         'ffmpeg-progress',
         (data: IPCFFMPEGProgressMessage) => {
           setProgress(data.progress);
+          setProgressLabel(data.progress === null ? null : data.label || null);
           if (data.progress === 0) {
             setResultMessage(null);
           }
@@ -144,8 +191,8 @@ const App = () => {
       );
       window.iina.onMessage(
         'ffmpeg-result',
-        (data: { message: string; error: boolean }) => {
-          setResultMessage({ text: data.message, error: data.error });
+        (data: IPCFFMPEGResultMessage) => {
+          setResultMessage({ text: data.message, error: data.error, outputPath: data.outputPath });
         }
       );
       window.iina.onMessage(
@@ -407,13 +454,97 @@ const App = () => {
 
   const handleFilenameBlur = (e: FocusEvent<HTMLInputElement>) => {
     let fn = e.target.value;
-    if (fn && !fn.endsWith('.mp4')) {
-      fn += '.mp4';
+    if (fn && !/\.(mp4|mkv|mov|gif|webm)$/i.test(fn)) {
+      fn += `.${outputFormat}`;
       setFilename(fn);
     }
     if (window.iina) {
       const payload: IPCSetFilenameMessage = { filename: fn };
       window.iina.postMessage('set-filename', payload);
+    }
+  };
+
+  const handleOutputFormatChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const newFormat = e.target.value as OutputFormat;
+    setOutputFormat(newFormat);
+    if (filename && /\.(mp4|mkv|mov|gif|webm)$/i.test(filename)) {
+      const updated = filename.replace(/\.(mp4|mkv|mov|gif|webm)$/i, `.${newFormat}`);
+      setFilename(updated);
+      if (window.iina) {
+        window.iina.postMessage('set-filename', { filename: updated } as IPCSetFilenameMessage);
+      }
+    }
+    if (window.iina) {
+      const payload: IPCSetOutputFormatMessage = { outputFormat: newFormat };
+      window.iina.postMessage('set-output-format', payload);
+    }
+  };
+
+  const handleQualityPresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const newQuality = e.target.value as QualityPreset;
+    setQualityPreset(newQuality);
+    if (window.iina) {
+      const payload: IPCSetQualityPresetMessage = { qualityPreset: newQuality };
+      window.iina.postMessage('set-quality-preset', payload);
+    }
+  };
+
+  const handleScalePresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const newScale = e.target.value as ScalePreset;
+    setScalePreset(newScale);
+    if (window.iina) {
+      const payload: IPCSetScalePresetMessage = { scalePreset: newScale };
+      window.iina.postMessage('set-scale-preset', payload);
+    }
+  };
+
+  const handleGifFpsChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const fps = Number(e.target.value);
+    setGifFps(fps);
+    if (window.iina) {
+      const payload: IPCSetGifSettingsMessage = { gifFps: fps };
+      window.iina.postMessage('set-gif-settings', payload);
+    }
+  };
+
+  const handleGifSpeedChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const speed = Number(e.target.value);
+    setGifSpeed(speed);
+    if (window.iina) {
+      const payload: IPCSetGifSettingsMessage = { gifSpeed: speed };
+      window.iina.postMessage('set-gif-settings', payload);
+    }
+  };
+
+  const handleGifMaxDimensionChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const maxDim = Number(e.target.value);
+    setGifMaxDimension(maxDim);
+    if (window.iina) {
+      const payload: IPCSetGifSettingsMessage = { gifMaxDimension: maxDim };
+      window.iina.postMessage('set-gif-settings', payload);
+    }
+  };
+
+  const handleWebmTargetSizeChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const val = Number(e.target.value);
+    if (Number.isFinite(val)) {
+      setWebmTargetSizeKb(val);
+    }
+  };
+
+  const handleWebmTargetSizeBlur = (e: FocusEvent<HTMLInputElement>) => {
+    const val = Math.max(100, Math.round(Number(e.target.value) || 4000));
+    setWebmTargetSizeKb(val);
+    if (window.iina) {
+      const payload: IPCSetWebmTargetSizeMessage = { webmTargetSizeKb: val };
+      window.iina.postMessage('set-webm-target-size', payload);
+    }
+  };
+
+  const handleRevealOutput = () => {
+    if (window.iina && resultMessage?.outputPath) {
+      const payload: IPCRevealOutputMessage = { path: resultMessage.outputPath };
+      window.iina.postMessage('reveal-output', payload);
     }
   };
 
@@ -512,6 +643,13 @@ const App = () => {
   };
 
   const handleShowCommand = () => {
+    hasAutoShownCommandRef.current = true;
+    if (showCommand) {
+      setShowCommand(false);
+      setCommandCopied(false);
+      return;
+    }
+    setShowCommand(true);
     if (window.iina) {
       window.iina.postMessage('get-command', {});
     }
@@ -730,42 +868,248 @@ const App = () => {
         />
       </div>
 
-      <div className="input-group">
-        <label htmlFor="codec-select">Video Codec</label>
-        <select
-          id="codec-select"
-          value={codec}
-          onChange={handleCodecChange}
-          className="text-input select-input"
-          aria-label="Video codec"
-          title="Select video encoder or stream copy"
-        >
-          <option value="x264">x264</option>
-          <option value="x265">x265</option>
-          <option value="h264_videotoolbox">h264_videotoolbox</option>
-          <option value="hevc_videotoolbox">hevc_videotoolbox</option>
-          <option value="copy">Copy</option>
-        </select>
+      <div className="select-grid">
+        <div className="input-group">
+          <label htmlFor="output-format-select">Format</label>
+          <select
+            id="output-format-select"
+            value={outputFormat}
+            onChange={handleOutputFormatChange}
+            className="text-input select-input"
+            aria-label="Output format"
+            title="Select output container format"
+          >
+            <option value="mp4">MP4</option>
+            <option value="mkv">MKV</option>
+            <option value="mov">MOV</option>
+            <option value="webm">WebM</option>
+            <option value="gif">GIF</option>
+          </select>
+        </div>
+
+        {outputFormat === 'gif' ? (
+          <div className="input-group">
+            <label htmlFor="gif-fps-select">Framerate</label>
+            <select
+              id="gif-fps-select"
+              value={gifFps}
+              onChange={handleGifFpsChange}
+              className="text-input select-input"
+              aria-label="GIF framerate"
+              title="Target output framerate (FPS)"
+            >
+              <option value={10}>10 fps</option>
+              <option value={12}>12 fps</option>
+              <option value={15}>15 fps</option>
+              <option value={20}>20 fps</option>
+              <option value={24}>24 fps</option>
+              <option value={30}>30 fps</option>
+            </select>
+          </div>
+        ) : outputFormat === 'webm' ? (
+          <div className="input-group">
+            <label htmlFor="webm-target-size-input">Target (KB)</label>
+            <input
+              id="webm-target-size-input"
+              type="number"
+              min={100}
+              step={500}
+              value={webmTargetSizeKb}
+              onChange={handleWebmTargetSizeChange}
+              onBlur={handleWebmTargetSizeBlur}
+              className="text-input"
+              aria-label="WebM target file size in kilobytes"
+              title="Target WebM file size in KB (2-pass VP9 + Opus)"
+            />
+          </div>
+        ) : (
+          <div className="input-group">
+            <label htmlFor="quality-preset-select">Quality</label>
+            <select
+              id="quality-preset-select"
+              value={qualityPreset}
+              onChange={handleQualityPresetChange}
+              disabled={codec === 'copy'}
+              className="text-input select-input"
+              aria-label="Encoding quality preset"
+              title={
+                codec === 'copy'
+                  ? 'Quality does not apply to Stream Copy'
+                  : 'Select encoding quality preset'
+              }
+            >
+              <option value="high">High</option>
+              <option value="balanced">Balanced</option>
+              <option value="compact">Compact</option>
+            </select>
+          </div>
+        )}
       </div>
 
-      <div className="input-group">
-        <label htmlFor="audio-codec-select">Audio Codec</label>
-        <select
-          id="audio-codec-select"
-          value={audioCodec}
-          onChange={handleAudioCodecChange}
-          className="text-input select-input"
-          aria-label="Audio codec"
-          title="Select audio encoder, stream copy, or no audio"
-        >
-          <option value="aac">AAC</option>
-          <option value="copy">Copy</option>
-          <option value="alac">ALAC</option>
-          <option value="libopus">Opus</option>
-          <option value="libmp3lame">MP3</option>
-          <option value="none">None (No Audio)</option>
-        </select>
-      </div>
+      {outputFormat === 'gif' ? (
+        <div className="select-grid">
+          <div className="input-group">
+            <label htmlFor="gif-speed-select">Speed</label>
+            <select
+              id="gif-speed-select"
+              value={gifSpeed}
+              onChange={handleGifSpeedChange}
+              className="text-input select-input"
+              aria-label="GIF playback speed"
+              title="Playback speed multiplier (e.g. 0.5x = half, 2x = double)"
+            >
+              <option value={0.5}>0.5×</option>
+              <option value={0.75}>0.75×</option>
+              <option value={1}>1×</option>
+              <option value={1.5}>1.5×</option>
+              <option value={2}>2×</option>
+              <option value={3}>3×</option>
+            </select>
+          </div>
+
+          <div className="input-group">
+            <label htmlFor="gif-max-dim-select">Max Size</label>
+            <select
+              id="gif-max-dim-select"
+              value={gifMaxDimension}
+              onChange={handleGifMaxDimensionChange}
+              className="text-input select-input"
+              aria-label="GIF maximum dimension"
+              title="Scale longer side to target pixels (Lanczos), keeping aspect ratio"
+            >
+              <option value={0}>Original</option>
+              <option value={1080}>1080px</option>
+              <option value={720}>720px</option>
+              <option value={540}>540px</option>
+              <option value={480}>480px</option>
+              <option value={360}>360px</option>
+              <option value={320}>320px</option>
+              <option value={240}>240px</option>
+            </select>
+          </div>
+        </div>
+      ) : outputFormat === 'webm' ? (
+        <>
+          <div className="select-grid">
+            <div className="input-group">
+              <label htmlFor="webm-video-codec-select">Video Codec</label>
+              <select
+                id="webm-video-codec-select"
+                value="vp9"
+                disabled
+                className="text-input select-input"
+                aria-label="WebM video codec"
+                title="WebM uses 2-pass VP9 (libvpx-vp9)"
+              >
+                <option value="vp9">VP9 (2-pass)</option>
+              </select>
+            </div>
+
+            <div className="input-group">
+              <label htmlFor="webm-audio-codec-select">Audio Codec</label>
+              <select
+                id="webm-audio-codec-select"
+                value={audioCodec === 'none' ? 'none' : 'libopus'}
+                onChange={handleAudioCodecChange}
+                className="text-input select-input"
+                aria-label="WebM audio codec"
+                title="WebM uses Opus (64 kbps) or no audio"
+              >
+                <option value="libopus">Opus (64k)</option>
+                <option value="none">None</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="input-group">
+            <label htmlFor="scale-preset-select">Resolution / Scale</label>
+            <select
+              id="scale-preset-select"
+              value={scalePreset}
+              onChange={handleScalePresetChange}
+              className="text-input select-input"
+              aria-label="Output resolution scale"
+              title="Scale output video resolution"
+            >
+              <option value="original">Original</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+              <option value="50%">50%</option>
+            </select>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="select-grid">
+            <div className="input-group">
+              <label htmlFor="codec-select">Video Codec</label>
+              <select
+                id="codec-select"
+                value={codec}
+                onChange={handleCodecChange}
+                className="text-input select-input"
+                aria-label="Video codec"
+                title="Select video encoder or stream copy"
+              >
+                <option value="x264">x264</option>
+                <option value="x265">x265</option>
+                <option value="h264_videotoolbox">h264_vt</option>
+                <option value="hevc_videotoolbox">hevc_vt</option>
+                <option value="copy">Copy</option>
+              </select>
+            </div>
+
+            <div className="input-group">
+              <label htmlFor="audio-codec-select">Audio Codec</label>
+              <select
+                id="audio-codec-select"
+                value={audioCodec}
+                onChange={handleAudioCodecChange}
+                className="text-input select-input"
+                aria-label="Audio codec"
+                title="Select audio encoder, stream copy, or no audio"
+              >
+                <option value="aac">AAC</option>
+                <option value="copy">Copy</option>
+                <option value="alac">ALAC</option>
+                <option value="libopus">Opus</option>
+                <option value="libmp3lame">MP3</option>
+                <option value="none">None</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="input-group">
+            <label htmlFor="scale-preset-select">Resolution / Scale</label>
+            <select
+              id="scale-preset-select"
+              value={scalePreset}
+              onChange={handleScalePresetChange}
+              disabled={codec === 'copy'}
+              className="text-input select-input"
+              aria-label="Output resolution scale"
+              title={
+                codec === 'copy'
+                  ? 'Scaling cannot be combined with Stream Copy'
+                  : 'Scale output video resolution'
+              }
+            >
+              <option value="original">Original</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+              <option value="50%">50%</option>
+            </select>
+          </div>
+        </>
+      )}
+
+      {codec === 'copy' && outputFormat !== 'gif' && outputFormat !== 'webm' && (useCrop || scalePreset !== 'original') && (
+        <div className="warning-banner" role="alert">
+          Stream Copy ignores crop and scale filters. Switch Video Codec to re-encode if you want crop or scaling applied.
+        </div>
+      )}
 
       <button
         type="button"
@@ -1037,10 +1381,11 @@ const App = () => {
             type="button"
             onClick={handleShowCommand}
             className="action-btn"
-            aria-label="Show FFmpeg command"
-            title="Generate and display the FFmpeg command"
+            aria-pressed={Boolean(showCommand && command)}
+            aria-label={showCommand && command ? 'Hide FFmpeg command' : 'Show FFmpeg command'}
+            title={showCommand && command ? 'Hide the FFmpeg command' : 'Generate and display the FFmpeg command'}
           >
-            Show Command
+            {showCommand && command ? 'Hide Command' : 'Show Command'}
           </button>
         </div>
         <div className="output-dir-hint" title={outputDir || 'Default (same folder as video)'}>
@@ -1066,11 +1411,14 @@ const App = () => {
               style={{ width: `${progress}%` }}
             ></div>
           </div>
-          <span className="progress-text">{progress.toFixed(1)}%</span>
+          <span className="progress-text">
+            {progressLabel ? `${progressLabel} · ` : ''}
+            {progress.toFixed(1)}%
+          </span>
         </div>
       )}
 
-      {command && (
+      {showCommand && command && (
         <div className="command-display">
           <div className="command-header">
             <span>FFmpeg Command</span>
@@ -1084,7 +1432,18 @@ const App = () => {
               {commandCopied ? 'Copied!' : 'Copy'}
             </button>
           </div>
-          <pre>{command}</pre>
+          {command.includes(' && \\\n') ? (
+            <div className="command-passes">
+              {command.split(' && \\\n').map((passCmd, idx) => (
+                <div key={idx} className="command-pass-card">
+                  <div className="command-pass-label">Pass {idx + 1}</div>
+                  <pre>{passCmd}</pre>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <pre>{command}</pre>
+          )}
         </div>
       )}
 
@@ -1092,7 +1451,18 @@ const App = () => {
         <div
           className={`result-message ${resultMessage.error ? 'error' : 'success'}`}
         >
-          {resultMessage.text}
+          <div className="result-text">{resultMessage.text}</div>
+          {!resultMessage.error && resultMessage.outputPath && (
+            <button
+              type="button"
+              onClick={handleRevealOutput}
+              className="action-btn reveal-btn"
+              aria-label="Reveal output file in Finder"
+              title="Reveal exported file in Finder"
+            >
+              Reveal in Finder
+            </button>
+          )}
         </div>
       )}
 

@@ -13,6 +13,12 @@ export type AudioCodec =
     | "libmp3lame"
     | "none";
 
+export type OutputFormat = "mp4" | "mkv" | "mov" | "gif" | "webm";
+
+export type QualityPreset = "high" | "balanced" | "compact";
+
+export type ScalePreset = "original" | "1080p" | "720p" | "480p" | "50%";
+
 export interface Point {
     x: number;
     y: number;
@@ -92,6 +98,13 @@ export interface IPCSyncStateMessage {
     isPaused: boolean;
     codec: VideoCodec;
     audioCodec?: AudioCodec;
+    outputFormat?: OutputFormat;
+    qualityPreset?: QualityPreset;
+    scalePreset?: ScalePreset;
+    gifFps?: number;
+    gifSpeed?: number;
+    gifMaxDimension?: number;
+    webmTargetSizeKb?: number;
     inputFileUrl?: string;
     outputDir?: string;
     tlsVerify?: boolean;
@@ -108,6 +121,32 @@ export interface IPCSetCodecMessage {
 
 export interface IPCSetAudioCodecMessage {
     audioCodec: AudioCodec;
+}
+
+export interface IPCSetOutputFormatMessage {
+    outputFormat: OutputFormat;
+}
+
+export interface IPCSetQualityPresetMessage {
+    qualityPreset: QualityPreset;
+}
+
+export interface IPCSetScalePresetMessage {
+    scalePreset: ScalePreset;
+}
+
+export interface IPCSetGifSettingsMessage {
+    gifFps?: number;
+    gifSpeed?: number;
+    gifMaxDimension?: number;
+}
+
+export interface IPCSetWebmTargetSizeMessage {
+    webmTargetSizeKb: number;
+}
+
+export interface IPCRevealOutputMessage {
+    path: string;
 }
 
 export interface IPCSetFilenameMessage {
@@ -128,11 +167,13 @@ export interface IPCCommandResultMessage {
 
 export interface IPCFFMPEGProgressMessage {
     progress: number | null;
+    label?: string;
 }
 
 export interface IPCFFMPEGResultMessage {
     message: string;
     error: boolean;
+    outputPath?: string;
 }
 
 export interface IPCFFMPEGDownloadProgressMessage {

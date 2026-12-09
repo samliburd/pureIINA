@@ -481,6 +481,22 @@ select:focus-visible {
   }
 }
 
+.select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.warning-banner {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  background-color: rgba(255, 193, 7, 0.14);
+  border: 1px solid rgba(255, 193, 7, 0.45);
+  color: var(--text-primary);
+}
+
 .input-group {
   display: flex;
   flex-direction: column;
@@ -840,6 +856,28 @@ select:focus-visible {
     }
   }
 
+  .command-passes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .command-pass-card {
+      padding: 8px;
+      border-radius: 7px;
+      background-color: var(--input-bg);
+      border: 1px solid var(--border-color);
+
+      .command-pass-label {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-secondary);
+        margin-bottom: 4px;
+      }
+    }
+  }
+
   pre {
     margin: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
@@ -878,15 +916,26 @@ select:focus-visible {
     color: var(--text-secondary);
     min-width: 45px;
     text-align: right;
+    white-space: nowrap;
   }
 }
 
 .result-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px;
   border-radius: 6px;
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
+
+  .reveal-btn {
+    align-self: flex-start;
+    min-height: 26px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
 
   &.success {
     background-color: var(--success-bg);

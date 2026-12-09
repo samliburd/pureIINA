@@ -1,8 +1,8 @@
 import { AppState, VideoProcessor } from "./core";
 import { TimeUtils, UserPrompts, CoordinateUtils } from "./utils";
-import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
+import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, VideoTrackInfo, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetOutputFormatMessage, IPCSetQualityPresetMessage, IPCSetScalePresetMessage, IPCSetGifSettingsMessage, IPCSetWebmTargetSizeMessage, IPCRevealOutputMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage } from "./types";
 import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath, downloadAndVerifyEvermeetFFMPEG } from "./helpers";
-import { isValidVideoCodec, isValidAudioCodec } from "./constants";
+import { isValidVideoCodec, isValidAudioCodec, isValidOutputFormat, isValidQualityPreset, isValidScalePreset, isValidGifFps, isValidGifSpeed, isValidGifMaxDimension, isValidWebmTargetSizeKb } from "./constants";
 
 const { core, event, utils, file, console, sidebar, mpv, overlay, preferences, menu } = iina;
 
@@ -145,6 +145,13 @@ event.on("iina.window-loaded", () => {
         isPaused: core.status.paused,
         codec: appState.codec,
         audioCodec: appState.audioCodec,
+        outputFormat: appState.outputFormat,
+        qualityPreset: appState.qualityPreset,
+        scalePreset: appState.scalePreset,
+        gifFps: appState.gifFps,
+        gifSpeed: appState.gifSpeed,
+        gifMaxDimension: appState.gifMaxDimension,
+        webmTargetSizeKb: appState.webmTargetSizeKb,
         inputFileUrl: appState.getInputUrl(),
         outputDir: appState.outputDir ?? undefined,
         tlsVerify: appState.tlsVerify,
@@ -203,7 +210,7 @@ event.on("iina.window-loaded", () => {
     });
 
     const broadcastCommand = () => {
-        const fn = appState.getCurrentFilename();
+        const fn = appState.getResolvedStreamInput();
         const cmd = videoProcessor.commandBuilder._buildClipboardCommand(fn);
         sidebar.postMessage("command-result", { command: cmd });
     };
@@ -295,6 +302,67 @@ event.on("iina.window-loaded", () => {
             preferences.set("audio_codec", data.audioCodec);
             syncPreferences();
             broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("set-output-format", (data: IPCSetOutputFormatMessage) => {
+        if (isValidOutputFormat(data.outputFormat)) {
+            appState.outputFormat = data.outputFormat;
+            broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("set-quality-preset", (data: IPCSetQualityPresetMessage) => {
+        if (isValidQualityPreset(data.qualityPreset)) {
+            appState.qualityPreset = data.qualityPreset;
+            broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("set-scale-preset", (data: IPCSetScalePresetMessage) => {
+        if (isValidScalePreset(data.scalePreset)) {
+            appState.scalePreset = data.scalePreset;
+            broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("set-gif-settings", (data: IPCSetGifSettingsMessage) => {
+        let changed = false;
+        if (isValidGifFps(data?.gifFps)) {
+            appState.gifFps = data.gifFps;
+            preferences.set("gif_fps", data.gifFps);
+            changed = true;
+        }
+        if (isValidGifSpeed(data?.gifSpeed)) {
+            appState.gifSpeed = data.gifSpeed;
+            preferences.set("gif_speed", data.gifSpeed);
+            changed = true;
+        }
+        if (isValidGifMaxDimension(data?.gifMaxDimension)) {
+            appState.gifMaxDimension = data.gifMaxDimension;
+            preferences.set("gif_max_dimension", data.gifMaxDimension);
+            changed = true;
+        }
+        if (changed) {
+            syncPreferences();
+            broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("set-webm-target-size", (data: IPCSetWebmTargetSizeMessage) => {
+        if (isValidWebmTargetSizeKb(data?.webmTargetSizeKb)) {
+            appState.webmTargetSizeKb = Math.round(data.webmTargetSizeKb);
+            preferences.set("webm_target_size_kb", appState.webmTargetSizeKb);
+            syncPreferences();
+            broadcastCommand();
+        }
+    });
+
+    sidebar.onMessage("reveal-output", async (data: IPCRevealOutputMessage) => {
+        if (data?.path && typeof data.path === "string" && file.exists(data.path)) {
+            await utils.exec("/usr/bin/open", ["-R", data.path]);
+        } else {
+            core.osd("Output file not found");
         }
     });
 
