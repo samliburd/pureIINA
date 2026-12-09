@@ -18,9 +18,28 @@ import {
   getActiveFFMPEGPath,
   postSidebarSyncState,
 } from "./plugin-window-context";
+import { SidebarToBackendMessages } from "./types";
 import { UserPrompts } from "./utils";
 
 const { core, file, utils } = iina;
+
+/** Reads one setting from a message payload into `changed` when it passes validation. */
+type SettingReader = (payload: object | null | undefined, changed: Partial<ExportSettings>) => void;
+
+/**
+ * Builds a reader for the export setting `key`: it takes `payload[key]` only if `isValid` accepts
+ * it (optionally normalised), and otherwise leaves `changed` alone so invalid input changes nothing.
+ */
+function savedSetting<Key extends keyof ExportSettings>(
+  key: Key,
+  isValid: (value: unknown) => value is ExportSettings[Key],
+  normalize: (value: ExportSettings[Key]) => ExportSettings[Key] = (value) => value,
+): SettingReader {
+  return (payload, changed) => {
+    const value: unknown = payload ? Reflect.get(payload, key) : undefined;
+    if (isValid(value)) changed[key] = normalize(value);
+  };
+}
 
 /**
  * Registers sidebar handlers for export settings (codec, format, presets, GIF/WebM options,
@@ -38,41 +57,35 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
     broadcastClipboardCommand(ctx);
   };
 
-  onSidebarMessage("set-codec", (data) => {
-    if (isValidVideoCodec(data?.codec)) applyExportSettings({ codec: data.codec });
-  });
+  /** Registers `channel` so each listed setting in its payload that passes its guard is applied and saved. */
+  const onSavedSettings = <Channel extends keyof SidebarToBackendMessages>(
+    channel: Channel,
+    ...readers: SettingReader[]
+  ) => {
+    onSidebarMessage(channel, (data) => {
+      const changed: Partial<ExportSettings> = {};
+      for (const read of readers) read(data, changed);
+      if (Object.keys(changed).length > 0) applyExportSettings(changed);
+    });
+  };
 
-  onSidebarMessage("set-audio-codec", (data) => {
-    if (isValidAudioCodec(data?.audioCodec)) applyExportSettings({ audioCodec: data.audioCodec });
-  });
+  onSavedSettings("set-codec", savedSetting("codec", isValidVideoCodec));
+  onSavedSettings("set-audio-codec", savedSetting("audioCodec", isValidAudioCodec));
+  onSavedSettings("set-quality-preset", savedSetting("qualityPreset", isValidQualityPreset));
+  onSavedSettings("set-scale-preset", savedSetting("scalePreset", isValidScalePreset));
+  onSavedSettings(
+    "set-gif-settings",
+    savedSetting("gifFps", isValidGifFps),
+    savedSetting("gifSpeed", isValidGifSpeed),
+    savedSetting("gifMaxDimension", isValidGifMaxDimension),
+  );
+  onSavedSettings("set-webm-target-size", savedSetting("webmTargetSizeKb", isValidWebmTargetSizeKb, Math.round));
 
   onSidebarMessage("set-output-format", (data) => {
     // Applies to this window only; not saved, so new windows always start on MP4.
     if (isValidOutputFormat(data?.outputFormat)) {
       appState.outputFormat = data.outputFormat;
       broadcastClipboardCommand(ctx);
-    }
-  });
-
-  onSidebarMessage("set-quality-preset", (data) => {
-    if (isValidQualityPreset(data?.qualityPreset)) applyExportSettings({ qualityPreset: data.qualityPreset });
-  });
-
-  onSidebarMessage("set-scale-preset", (data) => {
-    if (isValidScalePreset(data?.scalePreset)) applyExportSettings({ scalePreset: data.scalePreset });
-  });
-
-  onSidebarMessage("set-gif-settings", (data) => {
-    const changed: Partial<ExportSettings> = {};
-    if (isValidGifFps(data?.gifFps)) changed.gifFps = data.gifFps;
-    if (isValidGifSpeed(data?.gifSpeed)) changed.gifSpeed = data.gifSpeed;
-    if (isValidGifMaxDimension(data?.gifMaxDimension)) changed.gifMaxDimension = data.gifMaxDimension;
-    if (Object.keys(changed).length > 0) applyExportSettings(changed);
-  });
-
-  onSidebarMessage("set-webm-target-size", (data) => {
-    if (isValidWebmTargetSizeKb(data?.webmTargetSizeKb)) {
-      applyExportSettings({ webmTargetSizeKb: Math.round(data.webmTargetSizeKb) });
     }
   });
 
