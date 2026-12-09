@@ -4,6 +4,7 @@ import {
   readCropModeDefaultPreference,
   readOutputDirPreference,
 } from "./plugin-preferences";
+import { buildDefaultOutputFilename } from "./output-filename";
 import { TimeUtils } from "./utils";
 import { MpvTrackListEntry, SelectedSubtitleTrack, resolveSelectedSubtitleTrack } from "./subtitle-burn";
 import {
@@ -156,25 +157,15 @@ export class AppState {
     return url.startsWith("http://") || url.startsWith("https://");
   }
 
+  /**
+   * Default output filename (name only) when the user hasn't typed one:
+   * `<input name without extension>_<YYYYMMDD_HHMMSS>.<format extension>`.
+   * The timestamp is the current local time, so each export gets a new name.
+   */
   getDefaultOutputFilename(): string {
-    const fn = this.getCurrentFilename();
-    const ext = this.outputFormat || DEFAULT_OUTPUT_FORMAT;
-    if (this.isNetworkUrl()) {
-      try {
-        const cleanUrl = fn.split("?")[0].split("#")[0];
-        const lastPart = cleanUrl.substring(cleanUrl.lastIndexOf("/") + 1);
-        if (lastPart && lastPart.includes(".")) {
-          const dotIdx = lastPart.lastIndexOf(".");
-          return `${lastPart.substring(0, dotIdx)}.output.${ext}`;
-        }
-      } catch {
-        // Fallback to generic output name
-      }
-      return `output.${ext}`;
-    }
-    return `${fn}.output.${ext}`;
+    const extension = this.outputFormat || DEFAULT_OUTPUT_FORMAT;
+    return buildDefaultOutputFilename(this.getCurrentFilename(), extension, new Date());
   }
-
   getInputFileDirectory(): string | null {
     const url = core.status.url;
     if (!url || !url.startsWith("file://")) return null;

@@ -1,4 +1,6 @@
 import './sidebar.scss';
+import { copyTextToClipboard } from './clipboard-copy';
+import { DebugPanel } from './debug-panel';
 import React, { useState, useEffect, useRef, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
   IPCTimeUpdateMessage,
@@ -761,23 +763,10 @@ const App = () => {
 
   const handleCopyCommand = () => {
     if (!command) return;
-    const markCopied = () => {
+    void copyTextToClipboard(command).then(() => {
       setCommandCopied(true);
       window.setTimeout(() => setCommandCopied(false), 1800);
-    };
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(command).then(markCopied).catch(() => {
-        const ta = document.createElement('textarea');
-        ta.value = command;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        markCopied();
-      });
-    }
+    });
   };
 
   return (
@@ -1603,15 +1592,18 @@ const App = () => {
         </div>
       )}
 
-      {videoFrame && (
-        <div style={{ marginTop: '16px', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '6px', fontSize: '0.8em', color: 'var(--text-color)' }}>
-          <strong>Debug: Window Frame</strong><br />
-          x: {videoFrame.x}, y: {videoFrame.y}<br />
-          width: {videoFrame.width}, height: {videoFrame.height}<br />
-          scale: {videoScale.toFixed(2)}<br />
-          offset: x: {videoOffset.x.toFixed(1)}, y: {videoOffset.y.toFixed(1)}
-        </div>
-      )}
+      <DebugPanel
+        videoFrame={videoFrame}
+        videoScale={videoScale}
+        videoOffset={videoOffset}
+        startTime={startTime}
+        endTime={endTime}
+        useCrop={useCrop}
+        cropString={cropString}
+        burnSubtitles={burnSubtitles}
+        subtitleTrack={subtitleTrack}
+        refreshKey={`${command ?? ''}|${inputFileUrl}`}
+      />
     </div>
   );
 };

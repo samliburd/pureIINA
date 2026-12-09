@@ -218,6 +218,61 @@ export interface IPCTestFFMPEGMessage {
     path?: string;
 }
 
+/** Where the FFmpeg path in use came from: the saved preference, this window's search, or nowhere. */
+export type FFMPEGPathSource = "preference" | "discovered" | "none";
+
+/**
+ * Read-only player, media and export details for the sidebar's Debug panel
+ * (`diagnostics` channel). Values the player can't report are `null`.
+ */
+export interface DiagnosticsSnapshot {
+    versions: {
+        plugin: string;
+        iina: string;
+        iinaBuild: string;
+        mpv: string;
+        /** FFmpeg libraries linked into mpv (playback), not the FFmpeg binary used for export. */
+        mpvFFmpeg: string | null;
+    };
+    input: {
+        url: string;
+        isNetwork: boolean;
+        /** mpv demuxer name, e.g. "mov,mp4,m4a,3gp,3g2,mj2" or "matroska,webm". */
+        container: string | null;
+        fileSizeBytes: number | null;
+        durationSeconds: number | null;
+    };
+    video: (VideoTrackInfo & {
+        width: number;
+        height: number;
+        /** Rotation metadata in degrees (mpv `video-params/rotate`). */
+        rotation: number | null;
+        /** Peak signal level relative to SDR white; above 1 means HDR. */
+        sigPeak: number | null;
+        /** Whether exports get the HDR to SDR tonemap chain. */
+        isHDR: boolean;
+    }) | null;
+    audio: {
+        trackCount: number;
+        codec: string | null;
+        channels: string | null;
+        sampleRateHz: number | null;
+    } | null;
+    exportTarget: {
+        ffmpegPath: string | null;
+        ffmpegPathSource: FFMPEGPathSource;
+        /** Path the next export writes to, or null when there's no output folder (remote input). */
+        outputPath: string | null;
+        /** Reasons Run FFmpeg would refuse to export right now (empty when it would run). */
+        problems: string[];
+    };
+}
+
+/** Backend -> sidebar: answer to `request-diagnostics`. */
+export interface IPCDiagnosticsMessage {
+    diagnostics: DiagnosticsSnapshot;
+}
+
 /**
  * IPC channel map: messages the sidebar webview sends to the backend (`window.iina.postMessage`
  * in ui/sidebar, `onSidebarMessage` in src). Add a channel here before handling it.
@@ -254,6 +309,7 @@ export interface SidebarToBackendMessages {
     "test-ffmpeg": IPCTestFFMPEGMessage;
     "dismiss-ffmpeg-setup": EmptyIPCMessage;
     "download-ffmpeg": EmptyIPCMessage;
+    "request-diagnostics": EmptyIPCMessage;
 }
 
 /** IPC channel map: messages the backend sends to the sidebar webview (`postToSidebar`). */
@@ -269,6 +325,7 @@ export interface BackendToSidebarMessages {
     "ffmpeg-download-progress": IPCFFMPEGDownloadProgressMessage;
     "ffmpeg-paths-found": IPCFFMPEGPathsFoundMessage;
     "ffmpeg-test-result": IPCFFMPEGTestResultMessage;
+    "diagnostics": IPCDiagnosticsMessage;
 }
 
 /** IPC channel map: messages the overlay webview sends to the backend (`onOverlayMessage`). */

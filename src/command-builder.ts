@@ -48,6 +48,9 @@ export type DirectFFMPEGPlan =
       message: string;
     };
 
+/** Export refused because there is no output folder (remote input with none chosen). */
+export const MISSING_OUTPUT_DIRECTORY_ERROR = "Cannot determine output directory. Is this a local file?";
+
 /**
  * Builds pre-tokenized FFmpeg execution arguments and formatted clipboard commands from AppState.
  */
@@ -99,11 +102,12 @@ export class FFMPEGCommandBuilder {
     };
   }
 
-  private _resolveOutputPath(mutateDefaultFilename: boolean): string | null {
-    if (mutateDefaultFilename && !this.state.outputFilename) {
-      this.state.outputFilename = this.state.getDefaultOutputFilename();
-    }
-
+  /**
+   * Output file path: the typed filename (absolute, or relative to the output folder), else
+   * the timestamped default name in the output folder. Never stores the default name, so each
+   * export without a typed filename gets a fresh timestamp.
+   */
+  private _resolveOutputPath(): string | null {
     // Output dir precedence: Session outputDir > Preferences output_dir > Input file directory
     const resolvedOutputDir = this.state.getResolvedOutputDir();
     if (!resolvedOutputDir) {
@@ -312,6 +316,14 @@ export class FFMPEGCommandBuilder {
     return { pass1Lines, pass2Lines };
   }
 
+  /**
+   * Output file path the next export would write to (the default name's timestamp is the
+   * current time). Null when there's no output folder, e.g. a remote input.
+   */
+  previewOutputPath(): string | null {
+    return this._resolveOutputPath();
+  }
+
   validate(): string[] {
     const errors: string[] = [];
     const isCopy = Boolean(this._getCodecConfig().isCopy);
@@ -349,11 +361,9 @@ export class FFMPEGCommandBuilder {
       return null;
     }
 
-    const outputFilename = this._resolveOutputPath(true);
+    const outputFilename = this._resolveOutputPath();
     if (!outputFilename) {
-      core.osd(
-        "Error: Cannot determine output directory. Is this a local file?",
-      );
+      core.osd(`Error: ${MISSING_OUTPUT_DIRECTORY_ERROR}`);
       return null;
     }
 
@@ -425,7 +435,7 @@ export class FFMPEGCommandBuilder {
    */
   buildClipboardCommand(filename: string): string {
     const finalOutputPath =
-      this._resolveOutputPath(false) ||
+      this._resolveOutputPath() ||
       this.state.outputFilename ||
       this.state.getDefaultOutputFilename();
     const echoOutput = ` && echo ${quoteShellArgument(finalOutputPath)}`;

@@ -17,6 +17,7 @@ import {
 } from "./plugin-window-context";
 import { registerOverlayCropHandlers, registerPlaybackAndCropHandlers } from "./ipc-playback-crop-handlers";
 import { registerExportSettingsHandlers } from "./ipc-export-settings-handlers";
+import { registerDiagnosticsHandlers } from "./ipc-diagnostics-handlers";
 import { initializeFFMPEGPathForWindow, registerFFMPEGSetupHandlers } from "./ipc-ffmpeg-setup-handlers";
 
 const { core, event, sidebar, mpv, overlay, menu } = iina;
@@ -109,6 +110,7 @@ event.on("iina.window-loaded", () => {
   registerPlaybackAndCropHandlers(ctx);
   registerExportSettingsHandlers(ctx);
   registerFFMPEGSetupHandlers(ctx);
+  registerDiagnosticsHandlers(ctx);
 
   event.on("iina.plugin-overlay-loaded", () => {
     registerOverlayCropHandlers(ctx);
