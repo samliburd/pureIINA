@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
 import { DiagnosticsSnapshot, IPCDiagnosticsMessage, SubtitleBurnTrackSummary } from '../../src/types';
 import { copyTextToClipboard } from './clipboard-copy';
+import { onBackendMessage, postToBackend } from '../webview-ipc';
 
 /** One label/value line in a Debug panel section. A null value renders as an em dash. */
 interface DebugRow {
@@ -198,6 +199,11 @@ function buildDebugSections(props: DebugPanelProps, diagnostics: DiagnosticsSnap
   return sections;
 }
 
+/** Asks the backend for a fresh `diagnostics` snapshot. */
+function requestDiagnostics(): void {
+  postToBackend('request-diagnostics', {});
+}
+
 /** Plain-text version of the Debug panel for pasting into bug reports. */
 function formatDebugSectionsAsText(sections: DebugSection[]): string {
   return sections
@@ -217,11 +223,10 @@ export const DebugPanel = memo(function DebugPanel(props: DebugPanelProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    window.iina?.onMessage('diagnostics', (data: IPCDiagnosticsMessage) => setDiagnostics(data.diagnostics));
+    onBackendMessage('diagnostics', (data: IPCDiagnosticsMessage) => setDiagnostics(data.diagnostics));
   }, []);
 
-  const requestDiagnostics = () => window.iina?.postMessage('request-diagnostics', {});
-
+  // refreshKey isn't read here: changing it is the signal to re-request while open.
   useEffect(() => {
     if (!isCollapsed) requestDiagnostics();
   }, [isCollapsed, props.refreshKey]);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
+import { onBackendMessage, postToBackend } from "../webview-ipc";
 
 const roundEven = (val: number): number => Math.round(val / 2) * 2;
 
@@ -16,24 +17,26 @@ const App: React.FC = () => {
     const dragStartRef = useRef<{ x: number; y: number } | null>(null);
     const [draftBox, setDraftBox] = useState<{ width: number; height: number; x: number; y: number } | null>(null);
 
+    /** Removes the window listeners of a drag in progress (set while the mouse button is down). */
+    const stopDragRef = useRef<(() => void) | null>(null);
+    useEffect(() => () => stopDragRef.current?.(), []);
+
     useEffect(() => {
-        if (window.iina) {
-            window.iina.onMessage("video-update", (data: IPCUpdateMessage & { videoWidth?: number; videoHeight?: number }) => {
-                if (data.videoFrame) setVideoFrame(data.videoFrame);
-                if (data.scale !== undefined) setVideoScale(data.scale);
-                if (data.offsetX !== undefined) setOffsetX(data.offsetX);
-                if (data.offsetY !== undefined) setOffsetY(data.offsetY);
-                if (data.showHud !== undefined) setShowHud(data.showHud);
-                if (data.previewCrop !== undefined) setPreviewCrop(data.previewCrop);
-                if (data.videoWidth && data.videoHeight) setVideoDimensions({ width: data.videoWidth, height: data.videoHeight });
-            });
+        onBackendMessage("video-update", (data: IPCUpdateMessage) => {
+            if (data.videoFrame) setVideoFrame(data.videoFrame);
+            if (data.scale !== undefined) setVideoScale(data.scale);
+            if (data.offsetX !== undefined) setOffsetX(data.offsetX);
+            if (data.offsetY !== undefined) setOffsetY(data.offsetY);
+            if (data.showHud !== undefined) setShowHud(data.showHud);
+            if (data.previewCrop !== undefined) setPreviewCrop(data.previewCrop);
+            if (data.videoWidth && data.videoHeight) setVideoDimensions({ width: data.videoWidth, height: data.videoHeight });
+        });
 
-            window.iina.onMessage("crop-update", (data: IPCCropUpdateMessage) => {
-                setCropBox(data.cropBox);
-            });
+        onBackendMessage("crop-update", (data: IPCCropUpdateMessage) => {
+            setCropBox(data.cropBox);
+        });
 
-            window.iina.postMessage("overlay-ready", {});
-        }
+        postToBackend("overlay-ready", {});
     }, []);
 
     const safeScale = videoScale || 1;
@@ -80,9 +83,14 @@ const App: React.FC = () => {
             setDraftBox(nextBox);
         };
 
-        const onMouseUp = (upEvent: MouseEvent) => {
+        const stopDrag = () => {
             window.removeEventListener("mousemove", onMouseMove);
             window.removeEventListener("mouseup", onMouseUp);
+            stopDragRef.current = null;
+        };
+
+        const onMouseUp = (upEvent: MouseEvent) => {
+            stopDrag();
             if (!dragStartRef.current) return;
             const finalBox = toVideoBox(dragStartRef.current, { x: upEvent.clientX, y: upEvent.clientY });
             dragStartRef.current = null;
@@ -90,16 +98,16 @@ const App: React.FC = () => {
 
             if (finalBox.width >= 4 && finalBox.height >= 4) {
                 setCropBox(finalBox);
-                if (window.iina) {
-                    window.iina.postMessage("set-crop-string", {
-                        cropString: `${finalBox.width}:${finalBox.height}:${finalBox.x}:${finalBox.y}`,
-                    });
-                }
+                postToBackend("set-crop-string", {
+                    cropString: `${finalBox.width}:${finalBox.height}:${finalBox.x}:${finalBox.y}`,
+                });
             }
         };
 
+        stopDragRef.current?.();
         window.addEventListener("mousemove", onMouseMove);
         window.addEventListener("mouseup", onMouseUp);
+        stopDragRef.current = stopDrag;
     };
 
     const activeBox = draftBox && draftBox.width > 0 && draftBox.height > 0 ? draftBox : cropBox;

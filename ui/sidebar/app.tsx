@@ -1,35 +1,23 @@
 import './sidebar.scss';
 import { copyTextToClipboard } from './clipboard-copy';
 import { DebugPanel } from './debug-panel';
+import { hasOutputFormatExtension, replaceOutputFormatExtension } from './output-filename-extension';
+import { onBackendMessage, postToBackend } from '../webview-ipc';
 import React, { useState, useEffect, useRef, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
   IPCTimeUpdateMessage,
   IPCSyncStateMessage,
-  IPCSetFilenameMessage,
   IPCCommandResultMessage,
   IPCFFMPEGProgressMessage,
-  IPCSetCropStringMessage,
   IPCCropUpdateMessage,
-  IPCSetCodecMessage,
-  IPCSetAudioCodecMessage,
-  IPCSetOutputFormatMessage,
-  IPCSetQualityPresetMessage,
-  IPCSetScalePresetMessage,
-  IPCSetGifSettingsMessage,
-  IPCSetWebmTargetSizeMessage,
-  IPCRevealOutputMessage,
   IPCFFMPEGResultMessage,
   VideoCodec,
   AudioCodec,
   OutputFormat,
   QualityPreset,
   ScalePreset,
-  IPCSetTLSVerifyMessage,
-  IPCSetBurnSubtitlesMessage,
   SubtitleBurnTrackSummary,
   IPCUpdateMessage,
-  IPCSeekMessage,
-  IPCFrameStepMessage,
   IPCFFMPEGDownloadProgressMessage,
   IPCFFMPEGPathsFoundMessage,
   IPCFFMPEGTestResultMessage,
@@ -98,257 +86,237 @@ const App = () => {
   const [videoOffset, setVideoOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
-    if (window.iina) {
-      window.iina.onMessage('time-update', (data: IPCTimeUpdateMessage) => {
-        if (data.type === 'start') setStartTime(data.time);
-        if (data.type === 'end') setEndTime(data.time);
-      });
-      window.iina.onMessage('sync-state', (data: IPCSyncStateMessage) => {
-        setStartTime(data.startTime);
-        setEndTime(data.endTime);
-        setFilename(data.filename);
-        setUseCrop(data.useCrop);
-        setCropString(data.cropString);
+    onBackendMessage('time-update', (data: IPCTimeUpdateMessage) => {
+      if (data.type === 'start') setStartTime(data.time);
+      if (data.type === 'end') setEndTime(data.time);
+    });
+    onBackendMessage('sync-state', (data: IPCSyncStateMessage) => {
+      setStartTime(data.startTime);
+      setEndTime(data.endTime);
+      setFilename(data.filename);
+      setUseCrop(data.useCrop);
+      setCropString(data.cropString);
+      if (data.previewCrop !== undefined) {
+        setPreviewCrop(data.previewCrop);
+      }
+      if (data.previewLoop !== undefined) {
+        setPreviewLoop(data.previewLoop);
+      }
+      if (data.ffmpegPath) {
+        setFFMPEGPath(data.ffmpegPath);
+      }
+      if (!hasInitializedFFMPEGSection.current) {
+        hasInitializedFFMPEGSection.current = true;
+        setIsFFMPEGSectionCollapsed(Boolean(data.ffmpegPath));
+      }
+      setIsPaused(data.isPaused);
+      if (data.codec) {
+        setCodec(data.codec);
+      }
+      if (data.audioCodec) {
+        setAudioCodec(data.audioCodec);
+      }
+      if (data.outputFormat) {
+        setOutputFormat(data.outputFormat);
+      }
+      if (data.qualityPreset) {
+        setQualityPreset(data.qualityPreset);
+      }
+      if (data.scalePreset) {
+        setScalePreset(data.scalePreset);
+      }
+      if (typeof data.gifFps === 'number') {
+        setGifFps(data.gifFps);
+      }
+      if (typeof data.gifSpeed === 'number') {
+        setGifSpeed(data.gifSpeed);
+      }
+      if (typeof data.gifMaxDimension === 'number') {
+        setGifMaxDimension(data.gifMaxDimension);
+      }
+      if (typeof data.webmTargetSizeKb === 'number') {
+        setWebmTargetSizeKb(data.webmTargetSizeKb);
+      }
+      if (data.tlsVerify !== undefined) {
+        setTlsVerify(data.tlsVerify);
+      }
+      if (typeof data.burnSubtitles === 'boolean') {
+        setBurnSubtitles(data.burnSubtitles);
+      }
+      if (data.subtitleTrack !== undefined) {
+        setSubtitleTrack(data.subtitleTrack);
+      }
+      if (data.inputFileUrl !== undefined) {
+        setInputFileUrl(data.inputFileUrl);
+      }
+      if (data.outputDir !== undefined) {
+        setOutputDir(data.outputDir);
+      }
+      if (data.ffmpegSetupPrompted !== undefined) {
+        setFFMPEGSetupPrompted(data.ffmpegSetupPrompted);
+      }
+    });
+    onBackendMessage('ffmpeg-path-update', (data: IPCFFMPEGPathUpdateMessage) => {
+      setFFMPEGPath(data.path || '');
+      if (data.valid === true) {
+        setFFMPEGPathStatus({ valid: true, message: 'FFmpeg binary verified & saved' });
+      } else if (data.valid === false) {
+        setFFMPEGPathStatus({ valid: false, message: 'FFmpeg binary not found at that path' });
+      }
+    });
+    onBackendMessage('crop-update', (data: IPCCropUpdateMessage) => {
+      if (data.cropBox) {
+        const cropStr = `${data.cropBox.width}:${data.cropBox.height}:${data.cropBox.x}:${data.cropBox.y}`;
+        setCropString(cropStr);
+      } else {
+        setCropString('');
+        setSelectedAspect('');
+      }
+    });
+    onBackendMessage(
+      'command-result',
+      (data: IPCCommandResultMessage) => {
+        setCommand(data.command);
+        if (!hasAutoShownCommandRef.current) {
+          hasAutoShownCommandRef.current = true;
+          setShowCommand(true);
+        }
+      }
+    );
+    onBackendMessage(
+      'ffmpeg-progress',
+      (data: IPCFFMPEGProgressMessage) => {
+        setProgress(data.progress);
+        setProgressLabel(data.progress === null ? null : data.label || null);
+        if (data.progress === 0) {
+          setResultMessage(null);
+        }
+      }
+    );
+    onBackendMessage(
+      'ffmpeg-result',
+      (data: IPCFFMPEGResultMessage) => {
+        setResultMessage({ text: data.message, error: data.error, outputPath: data.outputPath });
+      }
+    );
+    onBackendMessage(
+      'video-update',
+      (data: IPCUpdateMessage) => {
+        if (data.videoWidth > 0 && data.videoHeight > 0) {
+          setVideoDimensions({
+            width: data.videoWidth,
+            height: data.videoHeight,
+          });
+        }
+        if (data.videoFrame) {
+          setVideoFrame(data.videoFrame);
+        }
+        if (data.scale) {
+          setVideoScale(data.scale);
+        }
+        if (data.offsetX !== undefined && data.offsetY !== undefined) {
+          setVideoOffset({ x: data.offsetX, y: data.offsetY });
+        }
+        if (data.useCrop !== undefined) {
+          setUseCrop(data.useCrop);
+        }
+        if (data.isPaused !== undefined) {
+          setIsPaused(data.isPaused);
+        }
+        if (data.inputFileUrl !== undefined) {
+          setInputFileUrl(data.inputFileUrl);
+        }
         if (data.previewCrop !== undefined) {
           setPreviewCrop(data.previewCrop);
         }
         if (data.previewLoop !== undefined) {
           setPreviewLoop(data.previewLoop);
         }
-        if (data.ffmpegPath) {
-          setFFMPEGPath(data.ffmpegPath);
-        }
-        if (!hasInitializedFFMPEGSection.current) {
-          hasInitializedFFMPEGSection.current = true;
-          setIsFFMPEGSectionCollapsed(Boolean(data.ffmpegPath));
-        }
-        setIsPaused(data.isPaused);
-        if (data.codec) {
-          setCodec(data.codec);
-        }
-        if (data.audioCodec) {
-          setAudioCodec(data.audioCodec);
-        }
-        if (data.outputFormat) {
-          setOutputFormat(data.outputFormat);
-        }
-        if (data.qualityPreset) {
-          setQualityPreset(data.qualityPreset);
-        }
-        if (data.scalePreset) {
-          setScalePreset(data.scalePreset);
-        }
-        if (typeof data.gifFps === 'number') {
-          setGifFps(data.gifFps);
-        }
-        if (typeof data.gifSpeed === 'number') {
-          setGifSpeed(data.gifSpeed);
-        }
-        if (typeof data.gifMaxDimension === 'number') {
-          setGifMaxDimension(data.gifMaxDimension);
-        }
-        if (typeof data.webmTargetSizeKb === 'number') {
-          setWebmTargetSizeKb(data.webmTargetSizeKb);
-        }
-        if (data.tlsVerify !== undefined) {
-          setTlsVerify(data.tlsVerify);
-        }
-        if (typeof data.burnSubtitles === 'boolean') {
-          setBurnSubtitles(data.burnSubtitles);
-        }
-        if (data.subtitleTrack !== undefined) {
-          setSubtitleTrack(data.subtitleTrack);
-        }
-        if (data.inputFileUrl !== undefined) {
-          setInputFileUrl(data.inputFileUrl);
-        }
-        if (data.outputDir !== undefined) {
-          setOutputDir(data.outputDir);
-        }
-        if (data.ffmpegSetupPrompted !== undefined) {
-          setFFMPEGSetupPrompted(data.ffmpegSetupPrompted);
-        }
-      });
-      window.iina.onMessage('ffmpeg-path-update', (data: IPCFFMPEGPathUpdateMessage) => {
-        setFFMPEGPath(data.path || '');
-        if (data.valid === true) {
-          setFFMPEGPathStatus({ valid: true, message: 'FFmpeg binary verified & saved' });
-        } else if (data.valid === false) {
-          setFFMPEGPathStatus({ valid: false, message: 'FFmpeg binary not found at that path' });
-        }
-      });
-      window.iina.onMessage('crop-update', (data: IPCCropUpdateMessage) => {
-        if (data.cropBox) {
-          const cropStr = `${data.cropBox.width}:${data.cropBox.height}:${data.cropBox.x}:${data.cropBox.y}`;
-          setCropString(cropStr);
+      }
+    );
+
+    onBackendMessage('ffmpeg-paths-found', (data: IPCFFMPEGPathsFoundMessage) => {
+      setIsSearchingFFmpeg(false);
+      setFoundFFMPEGPaths(data.paths);
+      if (data.fromSetup) {
+        if (data.autoSelected) {
+          setSetupSearchMessage(`Found & selected FFmpeg: ${data.autoSelected}`);
         } else {
-          setCropString('');
-          setSelectedAspect('');
+          setSetupSearchMessage('No existing FFmpeg found in Homebrew, /usr/local, ~/.local/bin, or ~/bin. You can download a verified release from Evermeet.');
         }
+      }
+    });
+
+    onBackendMessage('ffmpeg-download-progress', (data: IPCFFMPEGDownloadProgressMessage) => {
+      setDownloadProgress(data);
+      setDownloadSteps((prev) => {
+        if (
+          prev.length > 0 &&
+          prev[prev.length - 1].status === data.status &&
+          Boolean(prev[prev.length - 1].done) === Boolean(data.done)
+        ) {
+          return prev;
+        }
+        return [...prev, data];
       });
-      window.iina.onMessage(
-        'command-result',
-        (data: IPCCommandResultMessage) => {
-          setCommand(data.command);
-          if (!hasAutoShownCommandRef.current) {
-            hasAutoShownCommandRef.current = true;
-            setShowCommand(true);
-          }
-        }
-      );
-      window.iina.onMessage(
-        'ffmpeg-progress',
-        (data: IPCFFMPEGProgressMessage) => {
-          setProgress(data.progress);
-          setProgressLabel(data.progress === null ? null : data.label || null);
-          if (data.progress === 0) {
-            setResultMessage(null);
-          }
-        }
-      );
-      window.iina.onMessage(
-        'ffmpeg-result',
-        (data: IPCFFMPEGResultMessage) => {
-          setResultMessage({ text: data.message, error: data.error, outputPath: data.outputPath });
-        }
-      );
-      window.iina.onMessage(
-        'video-update',
-        (data: IPCUpdateMessage) => {
-          if (data.videoWidth > 0 && data.videoHeight > 0) {
-            setVideoDimensions({
-              width: data.videoWidth,
-              height: data.videoHeight,
-            });
-          }
-          if (data.videoFrame) {
-            setVideoFrame(data.videoFrame);
-          }
-          if (data.scale) {
-            setVideoScale(data.scale);
-          }
-          if (data.offsetX !== undefined && data.offsetY !== undefined) {
-            setVideoOffset({ x: data.offsetX, y: data.offsetY });
-          }
-          if (data.useCrop !== undefined) {
-            setUseCrop(data.useCrop);
-          }
-          if (data.isPaused !== undefined) {
-            setIsPaused(data.isPaused);
-          }
-          if (data.inputFileUrl !== undefined) {
-            setInputFileUrl(data.inputFileUrl);
-          }
-          if (data.previewCrop !== undefined) {
-            setPreviewCrop(data.previewCrop);
-          }
-          if (data.previewLoop !== undefined) {
-            setPreviewLoop(data.previewLoop);
-          }
-        }
-      );
+    });
 
-      window.iina.onMessage('ffmpeg-paths-found', (data: IPCFFMPEGPathsFoundMessage) => {
-        setIsSearchingFFmpeg(false);
-        setFoundFFMPEGPaths(data.paths);
-        if (data.fromSetup) {
-          if (data.autoSelected) {
-            setSetupSearchMessage(`Found & selected FFmpeg: ${data.autoSelected}`);
-          } else {
-            setSetupSearchMessage('No existing FFmpeg found in Homebrew, /usr/local, ~/.local/bin, or ~/bin. You can download a verified release from Evermeet.');
-          }
-        }
-      });
+    onBackendMessage('ffmpeg-test-result', (data: IPCFFMPEGTestResultMessage) => {
+      setIsTestingFFmpeg(false);
+      setFFMPEGTestResult(data);
+    });
 
-      window.iina.onMessage('ffmpeg-download-progress', (data: IPCFFMPEGDownloadProgressMessage) => {
-        setDownloadProgress(data);
-        setDownloadSteps((prev) => {
-          if (
-            prev.length > 0 &&
-            prev[prev.length - 1].status === data.status &&
-            Boolean(prev[prev.length - 1].done) === Boolean(data.done)
-          ) {
-            return prev;
-          }
-          return [...prev, data];
-        });
-      });
+    postToBackend('request-sync', {});
 
-      window.iina.onMessage('ffmpeg-test-result', (data: IPCFFMPEGTestResultMessage) => {
-        setIsTestingFFmpeg(false);
-        setFFMPEGTestResult(data);
-      });
-
-      window.iina.postMessage('request-sync', {});
-
-      const syncOnFocus = () => {
-        if (!document.hidden && window.iina) {
-          window.iina.postMessage('request-sync', {});
-        }
-      };
-      window.addEventListener('focus', syncOnFocus);
-      document.addEventListener('visibilitychange', syncOnFocus);
-      return () => {
-        window.removeEventListener('focus', syncOnFocus);
-        document.removeEventListener('visibilitychange', syncOnFocus);
-      };
-    }
+    const syncOnFocus = () => {
+      if (!document.hidden) {
+        postToBackend('request-sync', {});
+      }
+    };
+    window.addEventListener('focus', syncOnFocus);
+    document.addEventListener('visibilitychange', syncOnFocus);
+    return () => {
+      window.removeEventListener('focus', syncOnFocus);
+      document.removeEventListener('visibilitychange', syncOnFocus);
+    };
   }, []);
 
   const handleSetStart = () => {
-    if (window.iina) {
-      window.iina.postMessage('set-start-time', {});
-    }
+    postToBackend('set-start-time', {});
   };
 
   const handleSetEnd = () => {
-    if (window.iina) {
-      window.iina.postMessage('set-end-time', {});
-    }
+    postToBackend('set-end-time', {});
   };
 
   const handleTogglePause = () => {
-    if (window.iina) {
-      window.iina.postMessage('toggle-pause', {});
-    }
+    postToBackend('toggle-pause', {});
   };
 
   const handleSeek = (seconds: number) => {
-    if (window.iina) {
-      const payload: IPCSeekMessage = { seconds };
-      window.iina.postMessage('seek', payload);
-    }
+    postToBackend('seek', { seconds });
   };
 
   const handleFrameStep = (direction: 'forward' | 'backward') => {
-    if (window.iina) {
-      const payload: IPCFrameStepMessage = { direction };
-      window.iina.postMessage('frame-step', payload);
-    }
+    postToBackend('frame-step', { direction });
   };
 
   const handleTogglePreviewLoop = () => {
-    if (window.iina) {
-      window.iina.postMessage('toggle-preview-loop', {});
-    }
+    postToBackend('toggle-preview-loop', {});
   };
 
   const handleToggleCrop = () => {
-    if (window.iina) {
-      window.iina.postMessage('toggle-crop', {});
-      const nextUseCrop = !useCrop;
-      setUseCrop(nextUseCrop);
-      if (!nextUseCrop) {
-        setPreviewCrop(false);
-      }
+    postToBackend('toggle-crop', {});
+    const nextUseCrop = !useCrop;
+    setUseCrop(nextUseCrop);
+    if (!nextUseCrop) {
+      setPreviewCrop(false);
     }
   };
 
   const handleTogglePreviewCrop = () => {
-    if (window.iina) {
-      window.iina.postMessage('toggle-preview-crop', {});
-      setPreviewCrop(!previewCrop);
-    }
+    postToBackend('toggle-preview-crop', {});
+    setPreviewCrop(!previewCrop);
   };
 
   const postCropBox = (w: number, h: number, x: number, y: number) => {
@@ -360,10 +328,7 @@ const App = () => {
     const evenH = Math.min(toEvenFloor(h), Math.floor((videoDimensions.height - evenY) / 2) * 2);
     const newCropString = `${evenW}:${evenH}:${evenX}:${evenY}`;
     setCropString(newCropString);
-    if (window.iina) {
-      const payload: IPCSetCropStringMessage = { cropString: newCropString };
-      window.iina.postMessage('set-crop-string', payload);
-    }
+    postToBackend('set-crop-string', { cropString: newCropString });
   };
 
   const applyAspectRatio = (targetRatio: number, keepTopLeft: boolean) => {
@@ -415,9 +380,7 @@ const App = () => {
     setCropString('');
     setSelectedAspect('');
     setPreviewCrop(false);
-    if (window.iina) {
-      window.iina.postMessage('reset-crop', {});
-    }
+    postToBackend('reset-crop', {});
   };
 
   const handleAspectSelect = (e: ChangeEvent<HTMLSelectElement>) => {
@@ -437,10 +400,7 @@ const App = () => {
   };
 
   const handleCropBlur = (e: FocusEvent<HTMLInputElement>) => {
-    if (window.iina) {
-      const payload: IPCSetCropStringMessage = { cropString: e.target.value };
-      window.iina.postMessage('set-crop-string', payload);
-    }
+    postToBackend('set-crop-string', { cropString: e.target.value });
   };
 
   const handleFilenameChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -465,93 +425,64 @@ const App = () => {
     const newX = e.target.value;
     const newCropString = `${cropW}:${cropH}:${newX}:${cropY}`;
     setCropString(newCropString);
-    if (window.iina) {
-      const payload: IPCSetCropStringMessage = { cropString: newCropString };
-      window.iina.postMessage('set-crop-string', payload);
-    }
+    postToBackend('set-crop-string', { cropString: newCropString });
   };
 
   const handleSliderYChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newY = e.target.value;
     const newCropString = `${cropW}:${cropH}:${cropX}:${newY}`;
     setCropString(newCropString);
-    if (window.iina) {
-      const payload: IPCSetCropStringMessage = { cropString: newCropString };
-      window.iina.postMessage('set-crop-string', payload);
-    }
+    postToBackend('set-crop-string', { cropString: newCropString });
   };
 
   const handleFilenameBlur = (e: FocusEvent<HTMLInputElement>) => {
     let fn = e.target.value;
-    if (fn && !/\.(mp4|mkv|mov|gif|webm)$/i.test(fn)) {
+    if (fn && !hasOutputFormatExtension(fn)) {
       fn += `.${outputFormat}`;
       setFilename(fn);
     }
-    if (window.iina) {
-      const payload: IPCSetFilenameMessage = { filename: fn };
-      window.iina.postMessage('set-filename', payload);
-    }
+    postToBackend('set-filename', { filename: fn });
   };
 
   const handleOutputFormatChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const newFormat = e.target.value as OutputFormat;
     setOutputFormat(newFormat);
-    if (filename && /\.(mp4|mkv|mov|gif|webm)$/i.test(filename)) {
-      const updated = filename.replace(/\.(mp4|mkv|mov|gif|webm)$/i, `.${newFormat}`);
+    if (filename && hasOutputFormatExtension(filename)) {
+      const updated = replaceOutputFormatExtension(filename, newFormat);
       setFilename(updated);
-      if (window.iina) {
-        window.iina.postMessage('set-filename', { filename: updated } as IPCSetFilenameMessage);
-      }
+      postToBackend('set-filename', { filename: updated });
     }
-    if (window.iina) {
-      const payload: IPCSetOutputFormatMessage = { outputFormat: newFormat };
-      window.iina.postMessage('set-output-format', payload);
-    }
+    postToBackend('set-output-format', { outputFormat: newFormat });
   };
 
   const handleQualityPresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const newQuality = e.target.value as QualityPreset;
     setQualityPreset(newQuality);
-    if (window.iina) {
-      const payload: IPCSetQualityPresetMessage = { qualityPreset: newQuality };
-      window.iina.postMessage('set-quality-preset', payload);
-    }
+    postToBackend('set-quality-preset', { qualityPreset: newQuality });
   };
 
   const handleScalePresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const newScale = e.target.value as ScalePreset;
     setScalePreset(newScale);
-    if (window.iina) {
-      const payload: IPCSetScalePresetMessage = { scalePreset: newScale };
-      window.iina.postMessage('set-scale-preset', payload);
-    }
+    postToBackend('set-scale-preset', { scalePreset: newScale });
   };
 
   const handleGifFpsChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const fps = Number(e.target.value);
     setGifFps(fps);
-    if (window.iina) {
-      const payload: IPCSetGifSettingsMessage = { gifFps: fps };
-      window.iina.postMessage('set-gif-settings', payload);
-    }
+    postToBackend('set-gif-settings', { gifFps: fps });
   };
 
   const handleGifSpeedChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const speed = Number(e.target.value);
     setGifSpeed(speed);
-    if (window.iina) {
-      const payload: IPCSetGifSettingsMessage = { gifSpeed: speed };
-      window.iina.postMessage('set-gif-settings', payload);
-    }
+    postToBackend('set-gif-settings', { gifSpeed: speed });
   };
 
   const handleGifMaxDimensionChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const maxDim = Number(e.target.value);
     setGifMaxDimension(maxDim);
-    if (window.iina) {
-      const payload: IPCSetGifSettingsMessage = { gifMaxDimension: maxDim };
-      window.iina.postMessage('set-gif-settings', payload);
-    }
+    postToBackend('set-gif-settings', { gifMaxDimension: maxDim });
   };
 
   const handleWebmTargetSizeChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -564,41 +495,29 @@ const App = () => {
   const handleWebmTargetSizeBlur = (e: FocusEvent<HTMLInputElement>) => {
     const val = Math.max(100, Math.round(Number(e.target.value) || 4000));
     setWebmTargetSizeKb(val);
-    if (window.iina) {
-      const payload: IPCSetWebmTargetSizeMessage = { webmTargetSizeKb: val };
-      window.iina.postMessage('set-webm-target-size', payload);
-    }
+    postToBackend('set-webm-target-size', { webmTargetSizeKb: val });
   };
 
   const handleRevealOutput = () => {
-    if (window.iina && resultMessage?.outputPath) {
-      const payload: IPCRevealOutputMessage = { path: resultMessage.outputPath };
-      window.iina.postMessage('reveal-output', payload);
+    if (resultMessage?.outputPath) {
+      postToBackend('reveal-output', { path: resultMessage.outputPath });
     }
   };
 
   const handleCodecChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const newCodec = e.target.value as VideoCodec;
     setCodec(newCodec);
-    if (window.iina) {
-      const payload: IPCSetCodecMessage = { codec: newCodec };
-      window.iina.postMessage('set-codec', payload);
-    }
+    postToBackend('set-codec', { codec: newCodec });
   };
 
   const handleAudioCodecChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const newAudioCodec = e.target.value as AudioCodec;
     setAudioCodec(newAudioCodec);
-    if (window.iina) {
-      const payload: IPCSetAudioCodecMessage = { audioCodec: newAudioCodec };
-      window.iina.postMessage('set-audio-codec', payload);
-    }
+    postToBackend('set-audio-codec', { audioCodec: newAudioCodec });
   };
 
   const handleSetOutputDir = () => {
-    if (window.iina) {
-      window.iina.postMessage('set-output-dir', {});
-    }
+    postToBackend('set-output-dir', {});
   };
 
   const handleFFMPEGPathChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -609,9 +528,7 @@ const App = () => {
   };
 
   const handleFFMPEGPathBlur = (e: FocusEvent<HTMLInputElement>) => {
-    if (window.iina) {
-      window.iina.postMessage('set-ffmpeg-path', { path: e.target.value });
-    }
+    postToBackend('set-ffmpeg-path', { path: e.target.value });
   };
 
   const handleFFMPEGPathKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -627,19 +544,13 @@ const App = () => {
   const handleTLSVerifyChange = (e: ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
     setTlsVerify(checked);
-    if (window.iina) {
-      const payload: IPCSetTLSVerifyMessage = { tlsVerify: checked };
-      window.iina.postMessage('set-tls-verify', payload);
-    }
+    postToBackend('set-tls-verify', { tlsVerify: checked });
   };
 
   const handleBurnSubtitlesChange = (e: ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
     setBurnSubtitles(checked);
-    if (window.iina) {
-      const payload: IPCSetBurnSubtitlesMessage = { burnSubtitles: checked };
-      window.iina.postMessage('set-burn-subtitles', payload);
-    }
+    postToBackend('set-burn-subtitles', { burnSubtitles: checked });
   };
 
   const isDownloadingFFmpeg = Boolean(downloadProgress && !downloadProgress.done);
@@ -652,9 +563,7 @@ const App = () => {
     setIsSearchingFFmpeg(true);
     setDownloadProgress(null);
     setDownloadSteps([]);
-    if (window.iina) {
-      window.iina.postMessage('search-ffmpeg-setup', {});
-    }
+    postToBackend('search-ffmpeg-setup', {});
   };
 
   const handleDownloadFFmpeg = (fromSetupCard = false) => {
@@ -669,18 +578,14 @@ const App = () => {
     };
     setDownloadProgress(initialStep);
     setDownloadSteps([initialStep]);
-    if (window.iina) {
-      window.iina.postMessage('download-ffmpeg', {});
-    }
+    postToBackend('download-ffmpeg', {});
   };
 
   const handleDismissFFmpegSetup = () => {
     setKeepSetupCardOpen(false);
     setFFMPEGSetupPrompted(true);
     setSetupSearchMessage(null);
-    if (window.iina) {
-      window.iina.postMessage('dismiss-ffmpeg-setup', {});
-    }
+    postToBackend('dismiss-ffmpeg-setup', {});
   };
 
   const renderDownloadProgress = () => {
@@ -724,17 +629,13 @@ const App = () => {
   const handleSelectFoundFFmpegPath = (selectedPath: string) => {
     setFFMPEGPath(selectedPath);
     setFFMPEGTestResult(null);
-    if (window.iina) {
-      window.iina.postMessage('set-ffmpeg-path', { path: selectedPath });
-    }
+    postToBackend('set-ffmpeg-path', { path: selectedPath });
   };
 
   const handleTestFFmpeg = () => {
     setIsTestingFFmpeg(true);
     setFFMPEGTestResult(null);
-    if (window.iina) {
-      window.iina.postMessage('test-ffmpeg', { path: ffmpegPath });
-    }
+    postToBackend('test-ffmpeg', { path: ffmpegPath });
   };
 
   const handleShowCommand = () => {
@@ -745,15 +646,11 @@ const App = () => {
       return;
     }
     setShowCommand(true);
-    if (window.iina) {
-      window.iina.postMessage('get-command', {});
-    }
+    postToBackend('get-command', {});
   };
 
   const handleRunFFmpeg = () => {
-    if (window.iina) {
-      window.iina.postMessage('run-ffmpeg', {});
-    }
+    postToBackend('run-ffmpeg', {});
   };
 
   const handleCopyCommand = () => {
@@ -1265,9 +1162,7 @@ const App = () => {
               onClick={(e) => {
                 e.preventDefault();
                 setIsSearchingFFmpeg(true);
-                if (window.iina) {
-                  window.iina.postMessage('test-find-ffmpeg', {});
-                }
+                postToBackend('test-find-ffmpeg', {});
               }}
               disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
               className="action-btn"
