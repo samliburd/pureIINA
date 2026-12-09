@@ -325,12 +325,14 @@ const App = () => {
 
   const postCropBox = (w: number, h: number, x: number, y: number) => {
     if (!videoDimensions) return;
-    const toEvenFloor = (val: number) => Math.max(2, Math.floor(val / 2) * 2);
-    const evenX = Math.max(0, Math.min(Math.round(x / 2) * 2, videoDimensions.width - 2));
-    const evenY = Math.max(0, Math.min(Math.round(y / 2) * 2, videoDimensions.height - 2));
-    const evenW = Math.min(toEvenFloor(w), Math.floor((videoDimensions.width - evenX) / 2) * 2);
-    const evenH = Math.min(toEvenFloor(h), Math.floor((videoDimensions.height - evenY) / 2) * 2);
-    const newCropString = `${evenW}:${evenH}:${evenX}:${evenY}`;
+    // Whole pixels inside the frame (the backend rejects anything else). The backend's
+    // alignCropRectToEvenBounds does the even rounding and answers with crop-update.
+    const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+    const pixelX = clamp(Math.round(x), 0, videoDimensions.width - 1);
+    const pixelY = clamp(Math.round(y), 0, videoDimensions.height - 1);
+    const pixelW = clamp(Math.round(w), 1, videoDimensions.width - pixelX);
+    const pixelH = clamp(Math.round(h), 1, videoDimensions.height - pixelY);
+    const newCropString = `${pixelW}:${pixelH}:${pixelX}:${pixelY}`;
     setCropString(newCropString);
     postToBackend('set-crop-string', { cropString: newCropString });
   };

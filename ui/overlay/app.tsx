@@ -3,8 +3,6 @@ import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
 import { keepIfUnchanged } from "../keep-if-unchanged";
 import { onBackendMessage, postToBackend } from "../webview-ipc";
 
-const roundEven = (val: number): number => Math.round(val / 2) * 2;
-
 const App: React.FC = () => {
     const [videoFrame, setVideoFrame] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
     const [videoDimensions, setVideoDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -53,27 +51,19 @@ const App: React.FC = () => {
         start: { x: number; y: number },
         current: { x: number; y: number }
     ): { x: number; y: number; width: number; height: number } => {
-        const clampX = (clientX: number) =>
-            Math.max(0, Math.min(videoDimensions.width, (clientX - offsetX) * safeScale));
-        const clampY = (clientY: number) =>
-            Math.max(0, Math.min(videoDimensions.height, (clientY - offsetY) * safeScale));
+        // Both corners in whole video pixels, clamped to the frame, so the box always fits.
+        // Even rounding is left to the backend (alignCropRectToEvenBounds), which answers with crop-update.
+        const toVideoX = (clientX: number) =>
+            Math.round(Math.max(0, Math.min(videoDimensions.width, (clientX - offsetX) * safeScale)));
+        const toVideoY = (clientY: number) =>
+            Math.round(Math.max(0, Math.min(videoDimensions.height, (clientY - offsetY) * safeScale)));
 
-        const x1 = clampX(start.x);
-        const y1 = clampY(start.y);
-        const x2 = clampX(current.x);
-        const y2 = clampY(current.y);
+        const x1 = toVideoX(start.x);
+        const y1 = toVideoY(start.y);
+        const x2 = toVideoX(current.x);
+        const y2 = toVideoY(current.y);
 
-        let x = roundEven(Math.min(x1, x2));
-        let y = roundEven(Math.min(y1, y2));
-        let width = roundEven(Math.abs(x2 - x1));
-        let height = roundEven(Math.abs(y2 - y1));
-
-        x = Math.max(0, Math.min(x, videoDimensions.width));
-        y = Math.max(0, Math.min(y, videoDimensions.height));
-        width = Math.max(0, Math.min(width, videoDimensions.width - x));
-        height = Math.max(0, Math.min(height, videoDimensions.height - y));
-
-        return { x, y, width, height };
+        return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
     };
 
     const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
