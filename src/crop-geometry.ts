@@ -1,5 +1,13 @@
 import { Dimensions, Rect } from "./types";
 
+/** Where the video is drawn in the player window: `css = offset + videoPx / scale`. */
+export interface VideoFrameMapping {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+
 /** Rounds a pixel value to the nearest even integer (YUV420p chroma subsampling needs even crop values). */
 export function roundToEvenPixel(value: number): number {
   return Math.round(value / 2) * 2;
@@ -53,4 +61,52 @@ export function alignCropRectToEvenBounds(cropRect: Rect, dimensions: Dimensions
   const y = Math.min(Math.max(0, roundToEvenPixel(cropRect.y)), floorToEvenPixel(dimensions.videoHeight - height));
 
   return { width, height, x, y };
+}
+
+/**
+ * Returns why a parsed crop is not usable (non-positive size, negative origin, or past the
+ * video edges), or null when it is acceptable. The messages are shown on the OSD as they are.
+ */
+export function describeInvalidCrop(cropRect: Rect, dimensions: Dimensions): string | null {
+  if (cropRect.width <= 0 || cropRect.height <= 0) {
+    return "Crop width and height must be greater than 0";
+  }
+  if (cropRect.x < 0 || cropRect.y < 0) {
+    return "Crop x and y coordinates must be 0 or greater";
+  }
+  if (
+    cropRect.x + cropRect.width > dimensions.videoWidth ||
+    cropRect.y + cropRect.height > dimensions.videoHeight
+  ) {
+    return `Crop area exceeds video dimensions (${dimensions.videoWidth}x${dimensions.videoHeight})`;
+  }
+  return null;
+}
+
+/**
+ * Maps the video into the player window, in CSS pixels. `videoAspect` is the display aspect
+ * (null falls back to the pixel aspect). The scale is height-based when the video is pillarboxed
+ * (window wider than the video) and width-based when letterboxed. An empty window gives the
+ * identity mapping.
+ */
+export function computeVideoFrameMapping(
+  windowWidth: number,
+  windowHeight: number,
+  dimensions: Dimensions,
+  videoAspect: number | null,
+): VideoFrameMapping {
+  if (windowWidth <= 0 || windowHeight <= 0) {
+    return { scale: 1, offsetX: 0, offsetY: 0 };
+  }
+
+  const aspect =
+    videoAspect && videoAspect > 0 ? videoAspect : dimensions.videoWidth / dimensions.videoHeight;
+  if (windowWidth / windowHeight > aspect) {
+    // Pillarboxing: black bars on left and right
+    const displayWidth = windowHeight * aspect;
+    return { scale: dimensions.videoHeight / windowHeight, offsetX: (windowWidth - displayWidth) / 2, offsetY: 0 };
+  }
+  // Letterboxing: black bars on top and bottom
+  const displayHeight = windowWidth / aspect;
+  return { scale: dimensions.videoWidth / windowWidth, offsetX: 0, offsetY: (windowHeight - displayHeight) / 2 };
 }

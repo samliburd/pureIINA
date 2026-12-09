@@ -1,5 +1,11 @@
 import { TimeUtils } from "./utils";
-import { alignCropRectToEvenBounds, formatCropString, parseCropString } from "./crop-geometry";
+import {
+  alignCropRectToEvenBounds,
+  computeVideoFrameMapping,
+  describeInvalidCrop,
+  formatCropString,
+  parseCropString,
+} from "./crop-geometry";
 import { AppState } from "./state";
 import { MpvVideoParams } from "./types";
 import { FFMPEGCommandBuilder } from "./command-builder";
@@ -55,32 +61,12 @@ export class VideoProcessor {
       }
     }
 
-    let scale = 1;
-    let offsetX = 0;
-    let offsetY = 0;
-
-    if (windowWidth > 0 && windowHeight > 0) {
-      const videoAspect =
-        this.state.cachedVideoAspect && this.state.cachedVideoAspect > 0
-          ? this.state.cachedVideoAspect
-          : this.state.dimensions.videoWidth / this.state.dimensions.videoHeight;
-
-      const windowAspect = windowWidth / windowHeight;
-      if (windowAspect > videoAspect) {
-        // Pillarboxing: black bars on left and right
-        const dispW = windowHeight * videoAspect;
-        offsetX = (windowWidth - dispW) / 2;
-        offsetY = 0;
-        scale = this.state.dimensions.videoHeight / windowHeight;
-      } else {
-        // Letterboxing: black bars on top and bottom
-        const dispH = windowWidth / videoAspect;
-        offsetX = 0;
-        offsetY = (windowHeight - dispH) / 2;
-        scale = this.state.dimensions.videoWidth / windowWidth;
-      }
-    }
-
+    const { scale, offsetX, offsetY } = computeVideoFrameMapping(
+      windowWidth,
+      windowHeight,
+      this.state.dimensions,
+      this.state.cachedVideoAspect,
+    );
     this.state.scale = scale;
     this.state.offsetX = offsetX;
     this.state.offsetY = offsetY;
@@ -187,25 +173,9 @@ export class VideoProcessor {
     }
 
     if (!this.state.dimensions) return false;
-    const { videoWidth, videoHeight } = this.state.dimensions;
-
-    if (parsedCrop.width <= 0 || parsedCrop.height <= 0) {
-      core.osd("Crop width and height must be greater than 0");
-      return false;
-    }
-
-    if (parsedCrop.x < 0 || parsedCrop.y < 0) {
-      core.osd("Crop x and y coordinates must be 0 or greater");
-      return false;
-    }
-
-    if (
-      parsedCrop.x + parsedCrop.width > videoWidth ||
-      parsedCrop.y + parsedCrop.height > videoHeight
-    ) {
-      core.osd(
-        `Crop area exceeds video dimensions (${videoWidth}x${videoHeight})`,
-      );
+    const problem = describeInvalidCrop(parsedCrop, this.state.dimensions);
+    if (problem) {
+      core.osd(problem);
       return false;
     }
     const alignedCrop = alignCropRectToEvenBounds(parsedCrop, this.state.dimensions);
