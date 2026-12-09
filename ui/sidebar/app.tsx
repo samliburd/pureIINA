@@ -3,6 +3,7 @@ import { copyTextToClipboard } from './clipboard-copy';
 import { DebugPanel } from './debug-panel';
 import { hasOutputFormatExtension, replaceOutputFormatExtension } from './output-filename-extension';
 import { keepIfUnchanged } from '../keep-if-unchanged';
+import { useThrottledSend } from '../use-throttled-send';
 import { onBackendMessage, postToBackend } from '../webview-ipc';
 import React, { useState, useEffect, useRef, ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 import {
@@ -424,18 +425,23 @@ const App = () => {
     ? Math.max(0, videoDimensions.height - cropH)
     : 0;
 
+  // Sliders fire on every step while dragging: update the field at once, throttle the messages.
+  const sendSliderCropString = useThrottledSend((cropStringToSend: string) =>
+    postToBackend('set-crop-string', { cropString: cropStringToSend }),
+  );
+
   const handleSliderXChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newX = e.target.value;
     const newCropString = `${cropW}:${cropH}:${newX}:${cropY}`;
     setCropString(newCropString);
-    postToBackend('set-crop-string', { cropString: newCropString });
+    sendSliderCropString(newCropString);
   };
 
   const handleSliderYChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newY = e.target.value;
     const newCropString = `${cropW}:${cropH}:${cropX}:${newY}`;
     setCropString(newCropString);
-    postToBackend('set-crop-string', { cropString: newCropString });
+    sendSliderCropString(newCropString);
   };
 
   const handleFilenameBlur = (e: FocusEvent<HTMLInputElement>) => {
@@ -1299,6 +1305,7 @@ const App = () => {
               min="0"
               max={maxCropX}
               value={cropX}
+              step="2"
               onChange={handleSliderXChange}
               disabled={!isCropValid || !videoDimensions}
               className="crop-slider"
@@ -1315,6 +1322,7 @@ const App = () => {
               min="0"
               max={maxCropY}
               value={cropY}
+              step="2"
               onChange={handleSliderYChange}
               disabled={!isCropValid || !videoDimensions}
               className="crop-slider"
