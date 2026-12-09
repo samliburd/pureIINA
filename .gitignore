@@ -131,3 +131,7 @@ pureiina/
 iina-plugin-definition/
 iina-crash*
 *.mp4
+
+# Packed plugin releases (pnpm release)
+release/
+*.iinaplgz
