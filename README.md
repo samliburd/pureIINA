@@ -19,13 +19,18 @@
 
 ## Key Features
 
-- ✂️ **Sub-Millisecond Trimming**: Capture precise cut boundaries (`HH:MM:SS.mmm`) from the current playback position.
+- ✂️ **Sub-Millisecond Trimming**: Capture precise cut boundaries (`HH:MM:SS.mmm`) from the current playback position, step frame-by-frame (`-5s`, `-1s`, `-1f`, `+1f`, `+1s`, `+5s`), and verify cuts with **Preview Loop**.
 - 📐 **Interactive Overlay HUD**: Real-time visual bounding box overlaid directly on the video canvas, automatically scaled to window geometry and constrained to even dimensions for YUV420p encoding compliance.
-- 🌈 **Automated HDR-to-SDR Tonemapping**: Seamlessly converts wide-gamut HDR10 and HLG streams to crisp BT.709 SDR using `zscale` and Hable curve tonemapping.
+- 🎞️ **Multi-Format & Preset Exports**:
+  - **Containers**: `MP4`, `MKV`, `MOV`, `WebM` (2-pass VP9 + Opus with target file size), and `GIF` (Lanczos scaling, FPS/speed controls, and `palettegen`/`paletteuse`).
+  - **Quality & Scale**: `High`, `Balanced`, and `Compact` quality presets paired with `Original`, `1080p`, `720p`, `480p`, or `50%` scaling.
+  - **Codecs**: Software (`x264`, `x265`) and Apple Silicon hardware (`h264_videotoolbox`, `hevc_videotoolbox`) or stream `Copy`, plus `AAC`, `Copy`, `ALAC`, `Opus`, `MP3`, or `None` audio.
+- 🌐 **Online Media Stream Support**: Automatically resolves underlying playback stream URLs (e.g., `yt-dlp` / `stream-open-filename`) and merges split external DASH audio tracks (`-map 0:v:0 -map 1:a:0`), with an optional TLS verification toggle.
+- 🌈 **Automated HDR-to-SDR Tonemapping**: Seamlessly converts wide-gamut HDR10/PQ and HLG streams to crisp BT.709 SDR using `zscale`, Hable curve tonemapping, and HDR side-data stripping (`sidedata=mode=delete`).
 - ⚡ **Dual Execution Modes**:
-  - **In-App Transcode**: Headless background execution with live percentage progress tracking.
-  - **CLI Command Generation**: One-click generation of fully optimized shell commands ready for terminal execution.
-- 🔍 **One-Click FFmpeg Setup**: Built-in system path discovery for Homebrew, MacPorts, and Conda, plus automated one-click downloading and extraction of static macOS FFmpeg binaries.
+  - **In-App Transcode**: Headless background execution with live percentage progress tracking (including 2-pass WebM `Pass 1/2` & `Pass 2/2` reporting) and a **Reveal in Finder** button on completion.
+  - **CLI Command Generation**: Toggleable **Show Command / Hide Command** drawer with shell-escaped `ffmpeg` commands (including separate **PASS 1** / **PASS 2** cards for WebM) and one-click copy.
+- 🔍 **PGP-Verified FFmpeg Setup**: Fast direct-disk and shell `PATH` discovery for Homebrew, MacPorts, and local binaries, plus one-click downloading of static macOS builds from `evermeet.cx` with OpenPGP signature verification.
 
 ---
 
@@ -33,7 +38,7 @@
 
 - **macOS**: 10.13 (High Sierra) or later.
 - **IINA Media Player**: [v1.3.0](https://iina.io) or later with plugin support enabled.
-- **Node.js & Yarn**: Node.js $\ge 18$ and Yarn (or npm) to build the plugin assets.
+- **Node.js & pnpm**: Node.js $\ge 18$ and `pnpm` (e.g., via `corepack enable` or `npm install -g pnpm`) to build the plugin assets.
 - **FFmpeg**: System binary (e.g., via Homebrew: `brew install ffmpeg`) or downloaded automatically via the plugin.
 
 ---
@@ -92,8 +97,10 @@ This compiles:
 2. Click **Set Start** in the sidebar. The start timestamp updates to the current playback time (`HH:MM:SS.mmm`).
 3. Scrub or step to the end of the scene and click **Set End**.
 4. Click **Preview Loop: OFF** to toggle **Preview Loop: ON** and continuously loop playback between your chosen start and end timestamps.
-5. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, `.mp4` is automatically appended.
-6. Choose your **Video Codec** (`x264`, `x265`, `h264_videotoolbox`, `hevc_videotoolbox`, or `Copy`) and **Audio Codec** (`AAC`, `Copy`, `ALAC`, `Opus`, `MP3`, or `None`).
+5. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, the selected format extension is automatically appended.
+6. Choose your **Format** (`MP4`, `MKV`, `MOV`, `WebM`, or `GIF`), **Quality** (`High`, `Balanced`, or `Compact`), **Video Codec** (`x264`, `x265`, `h264_videotoolbox`, `hevc_videotoolbox`, or `Copy`), **Audio Codec** (`AAC`, `Copy`, `ALAC`, `Opus`, `MP3`, or `None`), and **Resolution / Scale** (`Original`, `1080p`, `720p`, `480p`, or `50%`).
+   - Selecting **GIF** reveals **Framerate (FPS)**, **Speed**, and **Max Dimension** controls and uses two-step palette generation (`palettegen`/`paletteuse`) with Lanczos scaling.
+   - Selecting **WebM** configures a 2-pass `libvpx-vp9` + `libopus` (`64k`) export with a configurable **Target Size** (`KB` / `MB`).
 
 ### Workflow 2: Visual Framing with Live Crop Mode
 
@@ -114,13 +121,13 @@ You have two choices for encoding:
 
 1. Click **Set Output Dir** to select a target export folder on your Mac (defaults to the source video's folder if unset).
 2. Click **Run FFmpeg**.
-3. A live progress bar and percentage indicator track encoding progress in real time.
-4. When finished, a confirmation notification displays the saved file path.
+3. A live progress bar and percentage indicator track encoding progress in real time (showing `Pass 1/2` and `Pass 2/2` for 2-pass WebM).
+4. When finished, a confirmation notification displays the saved file path along with a **Reveal in Finder** button.
 
 #### Option B: Clipboard / Terminal Command
 
-1. Click **Show Command**.
-2. A drawer reveals the complete, production-ready FFmpeg command with all trimming, cropping, colorimetry, and encoding flags applied:
+1. Click **Show Command** (toggles to **Hide Command** while open).
+2. A drawer reveals the complete, production-ready FFmpeg command with all trimming, cropping, colorimetry, and encoding flags applied (or separate **PASS 1** and **PASS 2** cards for 2-pass WebM):
 
 ```bash
 ffmpeg -ss 00:01:24.500 -to 00:01:48.200 \
@@ -140,12 +147,8 @@ ffmpeg -ss 00:01:24.500 -to 00:01:48.200 \
 `pureIINA` requires an accessible `ffmpeg` executable.
 
 1. Open the collapsible **FFmpeg Settings** section in the sidebar.
-2. If FFmpeg is already installed on your Mac, click **Find ffmpeg**. The plugin will search:
-   - Homebrew (`/opt/homebrew/bin/ffmpeg` or `/usr/local/bin/ffmpeg`)
-   - MacPorts (`/opt/local/bin/ffmpeg`)
-   - Conda environments (`$HOME/miniconda3/...`)
-   - Custom user directories (`$HOME/.local/bin`)
-3. If no installation is detected, click **Download ffmpeg**. The plugin will download the official static macOS binary from `evermeet.cx`, extract it to the plugin's sandboxed storage (`@data/bin/ffmpeg`), configure executable permissions, and activate it automatically.
+2. If FFmpeg is already installed on your Mac, click **Find ffmpeg**. The plugin checks common direct locations (`/opt/homebrew/bin/ffmpeg`, `/usr/local/bin/ffmpeg`, `~/.local/bin/ffmpeg`, `~/bin/ffmpeg`, `/opt/local/bin/ffmpeg`, `@data/bin/ffmpeg`) and falls back to searching your login shell `PATH`.
+3. If no installation is detected, click **Download ffmpeg**. The plugin downloads the official static macOS build and detached `.sig` from `evermeet.cx`, verifies the OpenPGP signature against Evermeet's public key (`0x476C4B611A660874`), extracts it to `@data/bin/ffmpeg`, clears macOS quarantine (`xattr -cr`), sets executable permissions, and persists it automatically.
 
 ---
 
