@@ -3,19 +3,34 @@ import { VideoProcessor } from "./processor";
 import { TimeUtils, UserPrompts } from "./utils";
 import { formatCropString } from "./crop-geometry";
 import { IPCUpdateMessage, IPCCropUpdateMessage, IPCTimeUpdateMessage, IPCSyncStateMessage, IPCSetFilenameMessage, IPCSetCropStringMessage, IPCSetFFMPEGPathMessage, IPCSetCodecMessage, IPCSetAudioCodecMessage, IPCSetOutputFormatMessage, IPCSetQualityPresetMessage, IPCSetScalePresetMessage, IPCSetGifSettingsMessage, IPCSetWebmTargetSizeMessage, IPCRevealOutputMessage, IPCSetTLSVerifyMessage, IPCSeekMessage, IPCFrameStepMessage, IPCFFMPEGDownloadProgressMessage, IPCFFMPEGPathsFoundMessage, IPCFFMPEGTestResultMessage } from "./types";
-import { findFFMPEGPath, findAllFFMPEGPaths, setFFMPEGPath } from "./ffmpeg-discovery";
+import { findFFMPEGPath, findAllFFMPEGPaths } from "./ffmpeg-discovery";
+import {
+    applyDebugCommandRewrite,
+    isFFMPEGSetupPrompted,
+    markFFMPEGSetupPrompted,
+    readCropModeDefaultPreference,
+    readFFMPEGPathPreference,
+    saveExportSettingsToPreferences,
+    saveFFMPEGPathPreference,
+} from "./plugin-preferences";
 import { downloadAndVerifyEvermeetFFMPEG } from "./ffmpeg-installer";
 import { getVideoTrackInfo, invalidateVideoTrackInfoCache } from "./video-info";
 import { isValidVideoCodec, isValidAudioCodec, isValidOutputFormat, isValidQualityPreset, isValidScalePreset, isValidGifFps, isValidGifSpeed, isValidGifMaxDimension, isValidWebmTargetSizeKb } from "./constants";
 
-const { core, event, utils, file, console, sidebar, mpv, overlay, preferences, menu } = iina;
+const { core, event, utils, file, sidebar, mpv, overlay, menu } = iina;
 
 
 // Initialize Core Logic
 const appState = new AppState();
 const videoProcessor = new VideoProcessor(appState);
 
-let currentFFMPEGPath: string | null = null;
+/** FFmpeg found by auto-discovery in this window; not saved, so only used when no path preference exists. */
+let discoveredFFMPEGPath: string | null = null;
+
+/** The FFmpeg binary to use now: the saved preference (shared by all windows) or this window's discovered path. */
+function getActiveFFMPEGPath(): string | null {
+    return readFFMPEGPathPreference() ?? discoveredFFMPEGPath;
+}
 
 function broadcastVideoState(): void {
     videoProcessor.updateVideoVariables();
@@ -68,18 +83,15 @@ event.on("iina.window-loaded", () => {
         isWindowClosing = true;
     });
 
-    const prefFFmpegPath = preferences.get("ffmpeg_path");
-    const setupPrompted = Boolean(preferences.get("ffmpeg_setup_prompted"));
-
-    if (typeof prefFFmpegPath === "string" && prefFFmpegPath.trim().length > 0 && file.exists(prefFFmpegPath.trim())) {
-        currentFFMPEGPath = prefFFmpegPath.trim();
-        sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
-    } else if (setupPrompted) {
+    const savedFFMPEGPath = readFFMPEGPathPreference();
+    if (savedFFMPEGPath) {
+        sidebar.postMessage("ffmpeg-path-update", { path: savedFFMPEGPath });
+    } else if (isFFMPEGSetupPrompted()) {
         findFFMPEGPath().then((path) => {
             if (isWindowClosing) return;
             if (path) {
-                currentFFMPEGPath = path;
-                sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+                discoveredFFMPEGPath = path;
+                sidebar.postMessage("ffmpeg-path-update", { path });
             }
         });
     }
@@ -93,7 +105,7 @@ event.on("iina.window-loaded", () => {
         showHud: appState.showHud,
         previewCrop: appState.previewCrop,
         previewLoop: appState.previewLoop,
-        ffmpegPath: currentFFMPEGPath,
+        ffmpegPath: getActiveFFMPEGPath(),
         isPaused: core.status.paused,
         codec: appState.codec,
         audioCodec: appState.audioCodec,
@@ -107,7 +119,7 @@ event.on("iina.window-loaded", () => {
         inputFileUrl: appState.getInputUrl(),
         outputDir: appState.outputDir ?? undefined,
         tlsVerify: appState.tlsVerify,
-        ffmpegSetupPrompted: Boolean(preferences.get("ffmpeg_setup_prompted")),
+        ffmpegSetupPrompted: isFFMPEGSetupPrompted(),
     });
 
     const openSidebarMenuItem = menu.item("Open pureIINA Sidebar", () => {
@@ -154,24 +166,15 @@ event.on("iina.window-loaded", () => {
         videoProcessor.resetPreviewLoop();
 
         // Respect default crop mode preference (defaults to false)
-        const defaultCrop = preferences.get("crop_mode_default");
-        appState.useCrop = Boolean(defaultCrop);
-        appState.showHud = Boolean(defaultCrop);
+        const cropModeDefault = readCropModeDefaultPreference();
+        appState.useCrop = cropModeDefault;
+        appState.showHud = cropModeDefault;
         syncCropMenuItem();
 
         sidebar.postMessage("time-update", { type: "start", time: appState.timeArr[0] } as IPCTimeUpdateMessage);
         sidebar.postMessage("time-update", { type: "end", time: duration } as IPCTimeUpdateMessage);
         broadcastVideoState();
     });
-
-    const applyDebugCommandRewrite = (cmd: string): string => {
-        if (!Boolean(preferences.get("debug_mode"))) return cmd;
-        const findStr = preferences.get("debug_cmd_find");
-        if (typeof findStr !== "string" || findStr.length === 0) return cmd;
-        const replaceVal = preferences.get("debug_cmd_replace");
-        const replaceStr = typeof replaceVal === "string" ? replaceVal : "";
-        return cmd.split(findStr).join(replaceStr);
-    };
 
     const broadcastCommand = () => {
         const fn = appState.getResolvedStreamInput();
@@ -244,18 +247,10 @@ event.on("iina.window-loaded", () => {
         broadcastCommand();
     });
 
-    const syncPreferences = () => {
-        if (typeof preferences.sync === "function") {
-            preferences.sync();
-        }
-    };
-
     sidebar.onMessage("set-codec", (data: IPCSetCodecMessage) => {
         if (isValidVideoCodec(data.codec)) {
             appState.codec = data.codec;
-            preferences.set("codec", data.codec);
-            preferences.set("video_codec", data.codec);
-            syncPreferences();
+            saveExportSettingsToPreferences({ codec: data.codec });
             broadcastCommand();
         }
     });
@@ -263,8 +258,7 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("set-audio-codec", (data: IPCSetAudioCodecMessage) => {
         if (isValidAudioCodec(data.audioCodec)) {
             appState.audioCodec = data.audioCodec;
-            preferences.set("audio_codec", data.audioCodec);
-            syncPreferences();
+            saveExportSettingsToPreferences({ audioCodec: data.audioCodec });
             broadcastCommand();
         }
     });
@@ -272,6 +266,7 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("set-output-format", (data: IPCSetOutputFormatMessage) => {
         if (isValidOutputFormat(data.outputFormat)) {
             appState.outputFormat = data.outputFormat;
+            saveExportSettingsToPreferences({ outputFormat: data.outputFormat });
             broadcastCommand();
         }
     });
@@ -279,6 +274,7 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("set-quality-preset", (data: IPCSetQualityPresetMessage) => {
         if (isValidQualityPreset(data.qualityPreset)) {
             appState.qualityPreset = data.qualityPreset;
+            saveExportSettingsToPreferences({ qualityPreset: data.qualityPreset });
             broadcastCommand();
         }
     });
@@ -286,29 +282,19 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("set-scale-preset", (data: IPCSetScalePresetMessage) => {
         if (isValidScalePreset(data.scalePreset)) {
             appState.scalePreset = data.scalePreset;
+            saveExportSettingsToPreferences({ scalePreset: data.scalePreset });
             broadcastCommand();
         }
     });
 
     sidebar.onMessage("set-gif-settings", (data: IPCSetGifSettingsMessage) => {
-        let changed = false;
-        if (isValidGifFps(data?.gifFps)) {
-            appState.gifFps = data.gifFps;
-            preferences.set("gif_fps", data.gifFps);
-            changed = true;
-        }
-        if (isValidGifSpeed(data?.gifSpeed)) {
-            appState.gifSpeed = data.gifSpeed;
-            preferences.set("gif_speed", data.gifSpeed);
-            changed = true;
-        }
-        if (isValidGifMaxDimension(data?.gifMaxDimension)) {
-            appState.gifMaxDimension = data.gifMaxDimension;
-            preferences.set("gif_max_dimension", data.gifMaxDimension);
-            changed = true;
-        }
-        if (changed) {
-            syncPreferences();
+        const changed: Partial<Pick<typeof appState, "gifFps" | "gifSpeed" | "gifMaxDimension">> = {};
+        if (isValidGifFps(data?.gifFps)) changed.gifFps = data.gifFps;
+        if (isValidGifSpeed(data?.gifSpeed)) changed.gifSpeed = data.gifSpeed;
+        if (isValidGifMaxDimension(data?.gifMaxDimension)) changed.gifMaxDimension = data.gifMaxDimension;
+        if (Object.keys(changed).length > 0) {
+            Object.assign(appState, changed);
+            saveExportSettingsToPreferences(changed);
             broadcastCommand();
         }
     });
@@ -316,8 +302,7 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("set-webm-target-size", (data: IPCSetWebmTargetSizeMessage) => {
         if (isValidWebmTargetSizeKb(data?.webmTargetSizeKb)) {
             appState.webmTargetSizeKb = Math.round(data.webmTargetSizeKb);
-            preferences.set("webm_target_size_kb", appState.webmTargetSizeKb);
-            syncPreferences();
+            saveExportSettingsToPreferences({ webmTargetSizeKb: appState.webmTargetSizeKb });
             broadcastCommand();
         }
     });
@@ -332,15 +317,13 @@ event.on("iina.window-loaded", () => {
 
     sidebar.onMessage("set-ffmpeg-path", (data: IPCSetFFMPEGPathMessage) => {
         const trimmedPath = typeof data.path === "string" ? data.path.trim() : "";
-        const success = setFFMPEGPath(trimmedPath);
-        if (success) {
-            currentFFMPEGPath = trimmedPath;
+        if (saveFFMPEGPathPreference(trimmedPath)) {
             core.osd(`FFMPEG Path set successfully`);
-            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath, valid: true });
+            sidebar.postMessage("ffmpeg-path-update", { path: trimmedPath, valid: true });
             sidebar.postMessage("sync-state", buildSyncState());
         } else {
             core.osd(`Invalid FFMPEG path`);
-            sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath, valid: false });
+            sidebar.postMessage("ffmpeg-path-update", { path: getActiveFFMPEGPath(), valid: false });
         }
     });
 
@@ -395,11 +378,12 @@ event.on("iina.window-loaded", () => {
     });
 
     sidebar.onMessage("run-ffmpeg", () => {
-        if (!currentFFMPEGPath) {
+        const ffmpegPath = getActiveFFMPEGPath();
+        if (!ffmpegPath) {
             core.osd("FFmpeg not found! Please set the path first.");
             return;
         }
-        void videoProcessor.executeFFMPEG(currentFFMPEGPath);
+        void videoProcessor.executeFFMPEG(ffmpegPath);
     });
 
     const handleFindFFmpeg = async (fromSetup: boolean) => {
@@ -407,10 +391,9 @@ event.on("iina.window-loaded", () => {
             const paths = await findAllFFMPEGPaths();
             let autoSelected: string | null = null;
 
-            if (fromSetup && paths.length > 0 && setFFMPEGPath(paths[0])) {
-                currentFFMPEGPath = paths[0];
+            if (fromSetup && paths.length > 0 && saveFFMPEGPathPreference(paths[0])) {
                 autoSelected = paths[0];
-                sidebar.postMessage("ffmpeg-path-update", { path: currentFFMPEGPath });
+                sidebar.postMessage("ffmpeg-path-update", { path: paths[0] });
                 sidebar.postMessage("sync-state", buildSyncState());
             }
 
@@ -441,7 +424,7 @@ event.on("iina.window-loaded", () => {
     sidebar.onMessage("test-ffmpeg", async (data: { path?: string }) => {
         const targetPath =
             (typeof data?.path === "string" && data.path.trim()) ||
-            currentFFMPEGPath ||
+            getActiveFFMPEGPath() ||
             "";
         if (!targetPath) {
             sidebar.postMessage("ffmpeg-test-result", {
@@ -483,8 +466,7 @@ event.on("iina.window-loaded", () => {
     });
 
     sidebar.onMessage("dismiss-ffmpeg-setup", () => {
-        preferences.set("ffmpeg_setup_prompted", true);
-        syncPreferences();
+        markFFMPEGSetupPrompted();
         sidebar.postMessage("sync-state", buildSyncState());
     });
 
@@ -495,9 +477,8 @@ event.on("iina.window-loaded", () => {
         });
 
         if (result.success && result.path) {
-            currentFFMPEGPath = result.path;
-            preferences.set("ffmpeg_setup_prompted", true);
-            syncPreferences();
+            // downloadAndVerifyEvermeetFFMPEG already saved result.path as the FFmpeg path preference
+            markFFMPEGSetupPrompted();
             sidebar.postMessage("ffmpeg-download-progress", {
                 status: `FFmpeg ${result.version || ""} verified (PGP + xattr) and installed!`.replace(/\s+/g, " "),
                 step: 6,

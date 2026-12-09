@@ -1,6 +1,7 @@
 import { logger } from "./ffmpeg-runner";
+import { readFFMPEGPathPreference } from "./plugin-preferences";
 
-const { console, utils, file, preferences } = iina;
+const { console, utils, file } = iina;
 
 export const BINARY_DIR_PATH = utils.resolvePath("@data/bin");
 export const BINARY_PSEUDO_PATH = "@data/bin/ffmpeg";
@@ -70,17 +71,11 @@ export async function findAllFFMPEGPaths(): Promise<string[]> {
  * Resolves the active FFmpeg binary path from preferences, direct disk paths, or shell PATH fallback.
  */
 export async function findFFMPEGPath(): Promise<string | null> {
-  const prefPath = preferences.get("ffmpeg_path");
-
-  // If an ffmpeg path is supplied in preferences, prefer that over discovery
-  if (prefPath && typeof prefPath === "string" && prefPath.trim().length > 0) {
-    const trimmedPath = prefPath.trim();
-    if (file.exists(trimmedPath)) {
-      logger(`ffmpeg found from preferences at ${trimmedPath}`);
-      return trimmedPath;
-    } else {
-      logger(`Configured FFmpeg path not found: ${trimmedPath}`);
-    }
+  // A saved FFmpeg path (that still exists on disk) wins over discovery
+  const savedPath = readFFMPEGPathPreference();
+  if (savedPath) {
+    logger(`ffmpeg found from preferences at ${savedPath}`);
+    return savedPath;
   }
 
   try {
@@ -100,20 +95,4 @@ export async function findFFMPEGPath(): Promise<string | null> {
   }
 
   return null;
-}
-
-/**
- * Validates and persists a new FFmpeg binary path to IINA preferences.
- */
-export function setFFMPEGPath(newPath: string): boolean {
-  const trimmedPath = typeof newPath === "string" ? newPath.trim() : "";
-  if (trimmedPath && file.exists(trimmedPath)) {
-    preferences.set("ffmpeg_path", trimmedPath);
-    preferences.set("ffmpeg_setup_prompted", true);
-    if (typeof preferences.sync === "function") {
-      preferences.sync();
-    }
-    return true;
-  }
-  return false;
 }

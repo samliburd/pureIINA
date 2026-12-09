@@ -1,21 +1,9 @@
+import { DEFAULT_OUTPUT_FORMAT, DEFAULT_START_TIME } from "./constants";
 import {
-  DEFAULT_START_TIME,
-  DEFAULT_CODEC,
-  isValidVideoCodec,
-  DEFAULT_AUDIO_CODEC,
-  isValidAudioCodec,
-  DEFAULT_OUTPUT_FORMAT,
-  DEFAULT_QUALITY_PRESET,
-  DEFAULT_SCALE_PRESET,
-  DEFAULT_GIF_FPS,
-  DEFAULT_GIF_SPEED,
-  DEFAULT_GIF_MAX_DIMENSION,
-  isValidGifFps,
-  isValidGifSpeed,
-  isValidGifMaxDimension,
-  DEFAULT_WEBM_TARGET_SIZE_KB,
-  isValidWebmTargetSizeKb,
-} from "./constants";
+  loadExportSettingsFromPreferences,
+  readCropModeDefaultPreference,
+  readOutputDirPreference,
+} from "./plugin-preferences";
 import { TimeUtils } from "./utils";
 import {
   Dimensions,
@@ -27,7 +15,7 @@ import {
   ScalePreset,
 } from "./types";
 
-const { core, preferences, mpv } = iina;
+const { core, mpv } = iina;
 
 /**
  * Holds per-window plugin state, crop geometry, cached media properties, and export settings.
@@ -53,75 +41,38 @@ export class AppState {
   isHDR: boolean = false;
   cachedVideoAspect: number | null = null;
   videoParamsLoaded: boolean = false;
-  codec: VideoCodec = DEFAULT_CODEC;
-  audioCodec: AudioCodec = DEFAULT_AUDIO_CODEC;
-  outputFormat: OutputFormat = DEFAULT_OUTPUT_FORMAT;
-  qualityPreset: QualityPreset = DEFAULT_QUALITY_PRESET;
-  scalePreset: ScalePreset = DEFAULT_SCALE_PRESET;
-  gifFps: number = DEFAULT_GIF_FPS;
-  gifSpeed: number = DEFAULT_GIF_SPEED;
-  gifMaxDimension: number = DEFAULT_GIF_MAX_DIMENSION;
-  webmTargetSizeKb: number = DEFAULT_WEBM_TARGET_SIZE_KB;
+  codec: VideoCodec;
+  audioCodec: AudioCodec;
+  outputFormat: OutputFormat;
+  qualityPreset: QualityPreset;
+  scalePreset: ScalePreset;
+  gifFps: number;
+  gifSpeed: number;
+  gifMaxDimension: number;
+  webmTargetSizeKb: number;
   tlsVerify: boolean = true;
 
   constructor() {
-    this.dimensions = null;
-    this.frame = null;
-    this.scale = null;
-    this.rectangleCoordinates = null;
-    this.normalizedCoordinates = null;
-    this.isHidden = true;
     this.timeArr = [DEFAULT_START_TIME, this.getFormattedDuration()];
+    this.outputDir = readOutputDirPreference();
 
-    const prefOutputDir = preferences.get("output_dir");
-    if (prefOutputDir && typeof prefOutputDir === "string" && prefOutputDir.trim().length > 0) {
-      this.outputDir = prefOutputDir.trim();
-    } else {
-      this.outputDir = null;
-    }
-
-    this.outputFilename = "";
-
-    const defaultCrop = preferences.get("crop_mode_default");
-    this.useCrop = Boolean(defaultCrop);
-    this.showHud = Boolean(defaultCrop);
+    const cropModeDefault = readCropModeDefaultPreference();
+    this.useCrop = cropModeDefault;
+    this.showHud = cropModeDefault;
 
     this.startTime = DEFAULT_START_TIME;
     this.endTime = this.getFormattedDuration();
 
-    const savedCodec = preferences.get("codec") || preferences.get("video_codec");
-    if (isValidVideoCodec(savedCodec)) {
-      this.codec = savedCodec;
-    } else {
-      this.codec = DEFAULT_CODEC;
-    }
-
-    const savedAudioCodec = preferences.get("audio_codec");
-    if (isValidAudioCodec(savedAudioCodec)) {
-      this.audioCodec = savedAudioCodec;
-    } else {
-      this.audioCodec = DEFAULT_AUDIO_CODEC;
-    }
-
-    this.outputFormat = DEFAULT_OUTPUT_FORMAT;
-    this.qualityPreset = DEFAULT_QUALITY_PRESET;
-    this.scalePreset = DEFAULT_SCALE_PRESET;
-
-    const savedGifFps = Number(preferences.get("gif_fps"));
-    this.gifFps = isValidGifFps(savedGifFps) ? savedGifFps : DEFAULT_GIF_FPS;
-
-    const savedGifSpeed = Number(preferences.get("gif_speed"));
-    this.gifSpeed = isValidGifSpeed(savedGifSpeed) ? savedGifSpeed : DEFAULT_GIF_SPEED;
-
-    const savedGifMaxDim = Number(preferences.get("gif_max_dimension"));
-    this.gifMaxDimension = isValidGifMaxDimension(savedGifMaxDim)
-      ? savedGifMaxDim
-      : DEFAULT_GIF_MAX_DIMENSION;
-
-    const savedWebmTarget = Number(preferences.get("webm_target_size_kb"));
-    this.webmTargetSizeKb = isValidWebmTargetSizeKb(savedWebmTarget)
-      ? savedWebmTarget
-      : DEFAULT_WEBM_TARGET_SIZE_KB;
+    const exportSettings = loadExportSettingsFromPreferences();
+    this.codec = exportSettings.codec;
+    this.audioCodec = exportSettings.audioCodec;
+    this.outputFormat = exportSettings.outputFormat;
+    this.qualityPreset = exportSettings.qualityPreset;
+    this.scalePreset = exportSettings.scalePreset;
+    this.gifFps = exportSettings.gifFps;
+    this.gifSpeed = exportSettings.gifSpeed;
+    this.gifMaxDimension = exportSettings.gifMaxDimension;
+    this.webmTargetSizeKb = exportSettings.webmTargetSizeKb;
   }
 
   /**
@@ -136,11 +87,7 @@ export class AppState {
     if (this.outputDir && this.outputDir.trim().length > 0) {
       return this.outputDir.trim();
     }
-    const prefOutputDir = preferences.get("output_dir");
-    if (prefOutputDir && typeof prefOutputDir === "string" && prefOutputDir.trim().length > 0) {
-      return prefOutputDir.trim();
-    }
-    return this.getInputFileDirectory();
+    return readOutputDirPreference() ?? this.getInputFileDirectory();
   }
 
   getFormattedDuration(): string {

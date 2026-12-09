@@ -3,7 +3,6 @@ export {
   findDirectFFMPEGPaths,
   findAllFFMPEGPaths,
   findFFMPEGPath,
-  setFFMPEGPath,
 } from "./ffmpeg-discovery";
 export {
   type EvermeetReleaseInfo,

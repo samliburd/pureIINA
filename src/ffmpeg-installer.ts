@@ -4,7 +4,8 @@ import {
   verifyDetachedPGPSignatureAsync,
 } from "./crypto-pgp";
 import { logger } from "./ffmpeg-runner";
-import { BINARY_DIR_PATH, BINARY_PATH, setFFMPEGPath } from "./ffmpeg-discovery";
+import { BINARY_DIR_PATH, BINARY_PATH } from "./ffmpeg-discovery";
+import { saveFFMPEGPathPreference } from "./plugin-preferences";
 
 const { console, http, utils, file } = iina;
 
@@ -188,7 +189,7 @@ export async function downloadAndVerifyEvermeetFFMPEG(
       throw new Error(`chmod +x failed: ${chmodResult.stderr || chmodResult.status}`);
     }
 
-    if (!setFFMPEGPath(BINARY_PATH)) {
+    if (!saveFFMPEGPathPreference(BINARY_PATH)) {
       throw new Error("Extracted FFmpeg binary not found at @data/bin/ffmpeg");
     }
 
