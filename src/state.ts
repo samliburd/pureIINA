@@ -59,7 +59,7 @@ export class AppState {
     const exportSettings = loadExportSettingsFromPreferences();
     this.codec = exportSettings.codec;
     this.audioCodec = exportSettings.audioCodec;
-    this.outputFormat = exportSettings.outputFormat;
+    this.outputFormat = DEFAULT_OUTPUT_FORMAT; // never persisted: each window starts on MP4
     this.qualityPreset = exportSettings.qualityPreset;
     this.scalePreset = exportSettings.scalePreset;
     this.gifFps = exportSettings.gifFps;

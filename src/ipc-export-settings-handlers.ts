@@ -24,7 +24,8 @@ const { core, file, utils } = iina;
 /**
  * Registers sidebar handlers for export settings (codec, format, presets, GIF/WebM options,
  * filename, output folder, TLS), the command preview, running FFmpeg and revealing the output.
- * Valid export settings are saved to plugin preferences; invalid values are ignored.
+ * Valid export settings (except the output format) are saved to plugin preferences;
+ * invalid values are ignored.
  */
 export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
   const { appState } = ctx;
@@ -45,7 +46,11 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
   });
 
   onSidebarMessage("set-output-format", (data) => {
-    if (isValidOutputFormat(data?.outputFormat)) applyExportSettings({ outputFormat: data.outputFormat });
+    // Applies to this window only; not saved, so new windows always start on MP4.
+    if (isValidOutputFormat(data?.outputFormat)) {
+      appState.outputFormat = data.outputFormat;
+      broadcastClipboardCommand(ctx);
+    }
   });
 
   onSidebarMessage("set-quality-preset", (data) => {

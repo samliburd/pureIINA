@@ -4,7 +4,6 @@ import {
   DEFAULT_GIF_FPS,
   DEFAULT_GIF_MAX_DIMENSION,
   DEFAULT_GIF_SPEED,
-  DEFAULT_OUTPUT_FORMAT,
   DEFAULT_QUALITY_PRESET,
   DEFAULT_SCALE_PRESET,
   DEFAULT_WEBM_TARGET_SIZE_KB,
@@ -12,13 +11,12 @@ import {
   isValidGifFps,
   isValidGifMaxDimension,
   isValidGifSpeed,
-  isValidOutputFormat,
   isValidQualityPreset,
   isValidScalePreset,
   isValidVideoCodec,
   isValidWebmTargetSizeKb,
 } from "./constants";
-import { AudioCodec, OutputFormat, QualityPreset, ScalePreset, VideoCodec } from "./types";
+import { AudioCodec, QualityPreset, ScalePreset, VideoCodec } from "./types";
 
 const { preferences, file } = iina;
 
@@ -37,7 +35,6 @@ export const PLUGIN_PREFERENCE_KEYS = {
   debugCmdReplace: "debug_cmd_replace",
   codec: "codec",
   audioCodec: "audio_codec",
-  outputFormat: "output_format",
   qualityPreset: "quality_preset",
   scalePreset: "scale_preset",
   gifFps: "gif_fps",
@@ -46,11 +43,14 @@ export const PLUGIN_PREFERENCE_KEYS = {
   webmTargetSizeKb: "webm_target_size_kb",
 } as const;
 
-/** Export choices made in the sidebar that persist across player windows and launches. */
+/**
+ * Export choices made in the sidebar that persist across player windows and launches.
+ * The output format is deliberately not persisted: every new window starts on MP4
+ * (DEFAULT_OUTPUT_FORMAT) and a format chosen in the sidebar lasts only for that window.
+ */
 export interface ExportSettings {
   codec: VideoCodec;
   audioCodec: AudioCodec;
-  outputFormat: OutputFormat;
   qualityPreset: QualityPreset;
   scalePreset: ScalePreset;
   gifFps: number;
@@ -88,7 +88,6 @@ export function loadExportSettingsFromPreferences(): ExportSettings {
   return {
     codec: readValidatedPreference(keys.codec, isValidVideoCodec, DEFAULT_CODEC),
     audioCodec: readValidatedPreference(keys.audioCodec, isValidAudioCodec, DEFAULT_AUDIO_CODEC),
-    outputFormat: readValidatedPreference(keys.outputFormat, isValidOutputFormat, DEFAULT_OUTPUT_FORMAT),
     qualityPreset: readValidatedPreference(keys.qualityPreset, isValidQualityPreset, DEFAULT_QUALITY_PRESET),
     scalePreset: readValidatedPreference(keys.scalePreset, isValidScalePreset, DEFAULT_SCALE_PRESET),
     gifFps: readValidatedNumberPreference(keys.gifFps, isValidGifFps, DEFAULT_GIF_FPS),

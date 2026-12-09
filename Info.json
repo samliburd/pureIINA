@@ -26,7 +26,6 @@
     "ffmpeg_path": "",
     "codec": "x264",
     "audio_codec": "aac",
-    "output_format": "mp4",
     "quality_preset": "high",
     "scale_preset": "original",
     "gif_fps": 15,
