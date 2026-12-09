@@ -175,7 +175,7 @@ event.on("iina.window-loaded", () => {
 
     const broadcastCommand = () => {
         const fn = appState.getResolvedStreamInput();
-        const cmd = applyDebugCommandRewrite(videoProcessor.commandBuilder._buildClipboardCommand(fn));
+        const cmd = applyDebugCommandRewrite(videoProcessor.commandBuilder.buildClipboardCommand(fn));
         sidebar.postMessage("command-result", { command: cmd });
     };
 

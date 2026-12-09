@@ -75,11 +75,6 @@ export interface IPCCropUpdateMessage {
     cropBox: Rect | null;
 }
 
-export interface FFMPEGCommandResult {
-    args: string[];
-    outputFilename: string;
-}
-
 export interface IPCTimeUpdateMessage {
     type: "start" | "end";
     time: string;

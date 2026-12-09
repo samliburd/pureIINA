@@ -1,5 +1,4 @@
 import {
-  REGEX_WHITESPACE,
   CODEC_CONFIGS,
   DEFAULT_CODEC,
   CodecOptionConfig,
@@ -11,9 +10,24 @@ import {
 } from "./constants";
 import { TimeUtils } from "./utils";
 import { AppState } from "./state";
-import { FFMPEGCommandResult } from "./types";
+import { formatFFMPEGShellCommand, quoteShellArgument } from "./shell-command-format";
 
 const { core } = iina;
+
+/**
+ * FFmpeg arguments grouped into display lines. Execution flattens the lines into
+ * one argument vector; the clipboard command renders one line per group, so both
+ * are built from the same arguments.
+ */
+export type FFMPEGArgLines = string[][];
+
+/** Passlog prefix shown in the copy-paste WebM command (direct execution uses @tmp instead). */
+const CLIPBOARD_WEBM_PASSLOG_PREFIX = "/tmp/pureiina-passlog";
+
+/** Flattens grouped FFmpeg argument lines into the argument vector passed to iina.utils.exec. */
+export function flattenFFMPEGArgLines(argLines: FFMPEGArgLines): string[] {
+  return argLines.flat().filter((arg) => arg !== "");
+}
 
 export type DirectFFMPEGPlan =
   | {
@@ -200,9 +214,90 @@ export class FFMPEGCommandBuilder {
     return { codecArgs, miscArgs };
   }
 
-  private _buildEncodingArgs(finalOutputPath: string): string[] {
+  /**
+   * Builds the input lines (trim seek + `-i`) for the main input and, when present,
+   * the selected external audio track, plus the `-map` arguments that pair them.
+   */
+  private _buildInputArgLines(
+    filename: string,
+    includeExternalAudio: boolean,
+  ): { inputLines: FFMPEGArgLines; mapArgs: string[] } {
+    const { tlsArgs, seekArgs, extAudioUrl, hasExternalAudio, audioTlsArgs } =
+      this._resolveInputs(filename, includeExternalAudio);
+
+    const inputLines: FFMPEGArgLines = [
+      [...tlsArgs, ...seekArgs],
+      ["-i", filename],
+    ];
+    if (hasExternalAudio && extAudioUrl) {
+      inputLines.push([...audioTlsArgs, ...seekArgs], ["-i", extAudioUrl]);
+    }
+
+    return {
+      inputLines,
+      mapArgs: hasExternalAudio ? ["-map", "0:v:0", "-map", "1:a:0"] : [],
+    };
+  }
+
+  private _buildVideoFilterLines(isCopy: boolean): FFMPEGArgLines {
+    const filterString = this._buildFilterString(isCopy);
+    return filterString ? [["-vf", filterString]] : [];
+  }
+
+  private _buildSinglePassArgLines(filename: string, finalOutputPath: string): FFMPEGArgLines {
+    const { inputLines, mapArgs } = this._buildInputArgLines(filename, true);
+    const isCopy = Boolean(this._getCodecConfig().isCopy);
     const { codecArgs, miscArgs } = this._getEncodingArgGroups();
-    return [...codecArgs, ...miscArgs, finalOutputPath];
+
+    return [
+      ...inputLines,
+      ...this._buildVideoFilterLines(isCopy),
+      [...mapArgs, ...codecArgs],
+      miscArgs,
+      [finalOutputPath],
+    ];
+  }
+
+  private _buildWebmTwoPassArgLines(
+    filename: string,
+    finalOutputPath: string,
+    passlogPrefix: string,
+    videoBitrateKbps: number,
+    keepAudio: boolean,
+  ): { pass1Lines: FFMPEGArgLines; pass2Lines: FFMPEGArgLines } {
+    const vfLines = this._buildVideoFilterLines(false);
+    const vp9Base = [
+      "-c:v",
+      "libvpx-vp9",
+      "-b:v",
+      `${videoBitrateKbps}k`,
+      "-row-mt",
+      "1",
+      "-fps_mode",
+      "passthrough",
+    ];
+
+    // Pass 1 only analyses video, so it never reads the external audio input.
+    const pass1Inputs = this._buildInputArgLines(filename, false).inputLines;
+    const pass1Lines: FFMPEGArgLines = [
+      ...pass1Inputs,
+      ...vfLines,
+      [...vp9Base, "-pass:v", "1", "-passlogfile", passlogPrefix, "-an", "-f", "null", "/dev/null"],
+    ];
+
+    const { inputLines, mapArgs } = this._buildInputArgLines(filename, keepAudio);
+    const audioArgs = keepAudio
+      ? ["-c:a", "libopus", "-b:a", `${WEBM_AUDIO_BITRATE_KBPS}k`]
+      : ["-an"];
+    const pass2Lines: FFMPEGArgLines = [
+      ...inputLines,
+      ...vfLines,
+      [...mapArgs, ...vp9Base, "-pass:v", "2", "-passlogfile", passlogPrefix, ...audioArgs],
+      ["-map_metadata", "-1", "-map_chapters", "-1"],
+      [finalOutputPath],
+    ];
+
+    return { pass1Lines, pass2Lines };
   }
 
   validate(): string[] {
@@ -245,7 +340,7 @@ export class FFMPEGCommandBuilder {
   }
 
   /**
-   * Builds only the required 1-pass or 2-pass WebM execution arguments for VideoProcessor.executeFFMPEG.
+   * Builds the 1-pass or 2-pass WebM execution arguments for VideoProcessor.executeFFMPEG.
    */
   buildDirectPlan(
     filename: string,
@@ -262,7 +357,7 @@ export class FFMPEGCommandBuilder {
         };
       }
 
-      const { pass1Args, pass2Args } = this.buildWebmTwoPassArgs(
+      const { pass1Lines, pass2Lines } = this._buildWebmTwoPassArgLines(
         filename,
         outputFilename,
         passlogPrefix,
@@ -273,77 +368,20 @@ export class FFMPEGCommandBuilder {
       return {
         mode: "webm-two-pass",
         outputFilename,
-        pass1Args,
-        pass2Args,
+        pass1Args: flattenFFMPEGArgLines(pass1Lines),
+        pass2Args: flattenFFMPEGArgLines(pass2Lines),
         videoBitrateKbps,
       };
     }
 
-    const result = this._buildSinglePassArgs(filename, outputFilename);
     return {
       mode: "single",
-      outputFilename: result.outputFilename,
-      args: result.args.filter((entry) => entry !== ""),
+      outputFilename,
+      args: flattenFFMPEGArgLines(this._buildSinglePassArgLines(filename, outputFilename)),
     };
   }
 
-  buildCommand(direct: boolean = false): FFMPEGCommandResult | string | null {
-    const validationErrors = this.validate();
-    if (validationErrors.length > 0) {
-      core.osd(`Error: ${validationErrors.join(", ")}`);
-      return null;
-    }
-
-    const filename = this.state.getResolvedStreamInput();
-
-    if (direct) {
-      return this._buildDirectCommand(filename);
-    } else {
-      return this._buildClipboardCommand(filename);
-    }
-  }
-
-  private _buildSinglePassArgs(
-    filename: string,
-    finalOutputFilename: string,
-  ): FFMPEGCommandResult {
-    const { tlsArgs, seekArgs, extAudioUrl, hasExternalAudio, audioTlsArgs } =
-      this._resolveInputs(filename, true);
-
-    const baseArgs = [
-      ...tlsArgs,
-      ...seekArgs,
-      "-i",
-      filename,
-      ...(hasExternalAudio ? [...audioTlsArgs, ...seekArgs, "-i", extAudioUrl!] : []),
-    ];
-
-    const isCopy = Boolean(this._getCodecConfig().isCopy);
-    const filterString = this._buildFilterString(isCopy);
-    const videoArgs = filterString ? ["-vf", filterString] : [];
-    const mapArgs = hasExternalAudio ? ["-map", "0:v:0", "-map", "1:a:0"] : [];
-    const encodingArgs = this._buildEncodingArgs(finalOutputFilename);
-
-    return {
-      args: [...baseArgs, ...videoArgs, ...mapArgs, ...encodingArgs].filter(
-        (arg) => arg !== "",
-      ),
-      outputFilename: finalOutputFilename,
-    };
-  }
-
-  _buildDirectCommand(filename: string): FFMPEGCommandResult | null {
-    const finalOutputFilename = this._resolveOutputPath(true);
-    if (!finalOutputFilename) {
-      core.osd(
-        "Error: Cannot determine output directory. Is this a local file?",
-      );
-      return null;
-    }
-
-    return this._buildSinglePassArgs(filename, finalOutputFilename);
-  }
-
+  /** Splits the WebM target file size into a video bitrate, reserving room for Opus audio when kept. */
   computeWebmBitrate(durationSec: number): { videoBitrateKbps: number; keepAudio: boolean } {
     const keepAudio =
       this.state.audioCodec !== "none" &&
@@ -357,152 +395,40 @@ export class FFMPEGCommandBuilder {
     return { videoBitrateKbps, keepAudio };
   }
 
-  buildWebmTwoPassArgs(
-    filename: string,
-    finalOutputPath: string,
-    passlogPrefix: string,
-    videoBitrateKbps: number,
-    keepAudio: boolean,
-  ): { pass1Args: string[]; pass2Args: string[] } {
-    const { tlsArgs, seekArgs, extAudioUrl, hasExternalAudio, audioTlsArgs } =
-      this._resolveInputs(filename, keepAudio);
-
-    const filterString = this._buildFilterString(false);
-    const vfArgs = filterString ? ["-vf", filterString] : [];
-
-    const vp9Base = [
-      "-c:v",
-      "libvpx-vp9",
-      "-b:v",
-      `${videoBitrateKbps}k`,
-      "-row-mt",
-      "1",
-      "-fps_mode",
-      "passthrough",
-    ];
-
-    const pass1Args = [
-      ...tlsArgs,
-      ...seekArgs,
-      "-i",
-      filename,
-      ...vfArgs,
-      ...vp9Base,
-      "-pass:v",
-      "1",
-      "-passlogfile",
-      passlogPrefix,
-      "-an",
-      "-f",
-      "null",
-      "/dev/null",
-    ];
-
-    const pass2Args = [
-      ...tlsArgs,
-      ...seekArgs,
-      "-i",
-      filename,
-      ...(hasExternalAudio ? [...audioTlsArgs, ...seekArgs, "-i", extAudioUrl!] : []),
-      ...vfArgs,
-      ...(hasExternalAudio ? ["-map", "0:v:0", "-map", "1:a:0"] : []),
-      ...vp9Base,
-      "-pass:v",
-      "2",
-      "-passlogfile",
-      passlogPrefix,
-      ...(keepAudio
-        ? ["-c:a", "libopus", "-b:a", `${WEBM_AUDIO_BITRATE_KBPS}k`]
-        : ["-an"]),
-      "-map_metadata",
-      "-1",
-      "-map_chapters",
-      "-1",
-      finalOutputPath,
-    ];
-
-    return { pass1Args, pass2Args };
-  }
-
-  _buildClipboardCommand(filename: string): string {
-    const formatInput = (input: string) =>
-      this._isNetworkInput(input) ? `"${input}"` : input.replace(REGEX_WHITESPACE, "\\ ");
-    const formattedFilename = formatInput(filename);
-    const isCopy = Boolean(this._getCodecConfig().isCopy);
-    const filterString = this._buildFilterString(isCopy);
-
+  /**
+   * Builds the copy-paste shell command shown in the sidebar, rendered from the same
+   * argument lines as direct execution and with every argument shell-quoted.
+   */
+  buildClipboardCommand(filename: string): string {
     const finalOutputPath =
       this._resolveOutputPath(false) ||
       this.state.outputFilename ||
       this.state.getDefaultOutputFilename();
+    const echoOutput = ` && echo ${quoteShellArgument(finalOutputPath)}`;
 
-    const isWebm = this.state.outputFormat === "webm";
-    if (isWebm) {
+    if (this.state.outputFormat === "webm") {
       const startSec = TimeUtils.isoToSeconds(this.state.timeArr[0]);
       const endSec = TimeUtils.isoToSeconds(this.state.timeArr[1]);
       const durationSec = Math.max(endSec - startSec, 1);
       const { videoBitrateKbps, keepAudio } = this.computeWebmBitrate(durationSec);
-      const safeBitrate = Math.max(videoBitrateKbps, 1);
-      const { isNetwork, extAudioUrl, hasExternalAudio } = this._resolveInputs(
+      const { pass1Lines, pass2Lines } = this._buildWebmTwoPassArgLines(
         filename,
+        finalOutputPath,
+        CLIPBOARD_WEBM_PASSLOG_PREFIX,
+        Math.max(videoBitrateKbps, 1),
         keepAudio,
       );
-      const tlsOption = !this.state.tlsVerify && isNetwork ? "-tls_verify 0 " : "";
-      const audioTlsOption =
-        hasExternalAudio && !this.state.tlsVerify && this._isNetworkInput(extAudioUrl!)
-          ? "-tls_verify 0 "
-          : "";
-      const vp9Base = `-c:v libvpx-vp9 -b:v ${safeBitrate}k -row-mt 1 -fps_mode passthrough`;
-      const audioOpt = keepAudio
-        ? `-c:a libopus -b:a ${WEBM_AUDIO_BITRATE_KBPS}k`
-        : "-an";
-      const passlog = "/tmp/pureiina-passlog";
-      const vfLine = filterString ? [`-vf "${filterString}" \\`] : [];
-
-      return [
-        `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
-        `-i ${formattedFilename} \\`,
-        ...vfLine,
-        `${vp9Base} -pass:v 1 -passlogfile ${passlog} -an -f null /dev/null && \\`,
-        `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
-        `-i ${formattedFilename} \\`,
-        ...(hasExternalAudio
-          ? [
-              `${audioTlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
-              `-i ${formatInput(extAudioUrl!)} \\`,
-            ]
-          : []),
-        ...vfLine,
-        `${hasExternalAudio ? "-map 0:v:0 -map 1:a:0 " : ""}${vp9Base} -pass:v 2 -passlogfile ${passlog} ${audioOpt} \\`,
-        `-map_metadata -1 -map_chapters -1 \\`,
-        `${finalOutputPath} && echo ${finalOutputPath}`,
-      ].join("\n");
+      return (
+        formatFFMPEGShellCommand(pass1Lines) +
+        " && \\\n" +
+        formatFFMPEGShellCommand(pass2Lines) +
+        echoOutput
+      );
     }
 
-    const { isNetwork, extAudioUrl, hasExternalAudio } = this._resolveInputs(filename, true);
-    const tlsOption = !this.state.tlsVerify && isNetwork ? "-tls_verify 0 " : "";
-    const audioTlsOption =
-      hasExternalAudio && !this.state.tlsVerify && this._isNetworkInput(extAudioUrl!)
-        ? "-tls_verify 0 "
-        : "";
-    const { codecArgs, miscArgs } = this._getEncodingArgGroups();
-    const mapOption = hasExternalAudio ? "-map 0:v:0 -map 1:a:0 " : "";
-
-    const lines = [
-      `ffmpeg ${tlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
-      `-i ${formattedFilename} \\`,
-      ...(hasExternalAudio
-        ? [
-            `${audioTlsOption}-ss ${this.state.timeArr[0]} -to ${this.state.timeArr[1]} \\`,
-            `-i ${formatInput(extAudioUrl!)} \\`,
-          ]
-        : []),
-      ...(filterString ? [`-vf "${filterString}" \\`] : []),
-      `${mapOption}${codecArgs.join(" ")} \\`,
-      `${miscArgs.join(" ")} \\`,
-      `${finalOutputPath} && echo ${finalOutputPath}`,
-    ];
-
-    return lines.join("\n");
+    return (
+      formatFFMPEGShellCommand(this._buildSinglePassArgLines(filename, finalOutputPath)) +
+      echoOutput
+    );
   }
 }
