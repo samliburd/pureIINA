@@ -5,7 +5,7 @@ import type {
   SidebarToBackendMessages,
 } from '../../src/types';
 
-type WebviewToBackendMessages = SidebarToBackendMessages & OverlayToBackendMessages;
+export type WebviewToBackendMessages = SidebarToBackendMessages & OverlayToBackendMessages;
 type BackendToWebviewMessages = BackendToSidebarMessages & BackendToOverlayMessages;
 
 /**
