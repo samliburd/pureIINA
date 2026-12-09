@@ -1,4 +1,4 @@
-import { logToConsoleAndOSD } from "./plugin-logger";
+import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { readFFMPEGPathPreference } from "./plugin-preferences";
 
 const { console, utils, file } = iina;
@@ -60,8 +60,8 @@ export async function findAllFFMPEGPaths(): Promise<string[]> {
         addCandidate(line);
       }
     }
-  } catch (error: any) {
-    console.log(`Shell PATH search for ffmpeg failed: ${error?.message || error}`);
+  } catch (error) {
+    console.log(`Shell PATH search for ffmpeg failed: ${describeCaughtError(error)}`);
   }
 
   return candidates;
@@ -90,8 +90,8 @@ export async function findFFMPEGPath(): Promise<string | null> {
       logToConsoleAndOSD(`ffmpeg auto-detected at ${found[0]}`);
       return found[0];
     }
-  } catch (error: any) {
-    logToConsoleAndOSD(`Could not find ffmpeg: ${error.message}`);
+  } catch (error) {
+    logToConsoleAndOSD(`Could not find ffmpeg: ${describeCaughtError(error)}`);
   }
 
   return null;

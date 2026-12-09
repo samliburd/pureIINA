@@ -1,4 +1,4 @@
-import { logToConsoleAndOSD } from "./plugin-logger";
+import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 
 const { console, utils } = iina;
 
@@ -49,8 +49,14 @@ export async function callFFMPEG(
       console.log(stderr);
     }
     return { status, stdout, stderr };
-  } catch (error: any) {
-    logToConsoleAndOSD(`${error.stderr || error}`);
-    return { status: 1, stdout: "", stderr: error.stderr || error };
+  } catch (error) {
+    // utils.exec can reject with an object carrying stderr; otherwise describe the error.
+    const thrownStderr =
+      typeof error === "object" && error !== null && "stderr" in error
+        ? (error as { stderr: unknown }).stderr
+        : undefined;
+    const stderr = typeof thrownStderr === "string" && thrownStderr ? thrownStderr : describeCaughtError(error);
+    logToConsoleAndOSD(stderr);
+    return { status: 1, stdout: "", stderr };
   }
 }

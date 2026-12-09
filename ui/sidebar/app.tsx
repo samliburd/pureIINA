@@ -60,7 +60,6 @@ const App = () => {
     outputPath?: string;
   } | null>(null);
   const [useCrop, setUseCrop] = useState(false);
-  const [showHud, setShowHud] = useState(false);
   const [previewCrop, setPreviewCrop] = useState(false);
   const [previewLoop, setPreviewLoop] = useState(false);
   const [selectedAspect, setSelectedAspect] = useState('');
@@ -110,7 +109,6 @@ const App = () => {
         setFilename(data.filename);
         setUseCrop(data.useCrop);
         setCropString(data.cropString);
-        setShowHud(data.showHud);
         if (data.previewCrop !== undefined) {
           setPreviewCrop(data.previewCrop);
         }
@@ -234,9 +232,6 @@ const App = () => {
           }
           if (data.useCrop !== undefined) {
             setUseCrop(data.useCrop);
-          }
-          if (data.showHud !== undefined) {
-            setShowHud(data.showHud);
           }
           if (data.isPaused !== undefined) {
             setIsPaused(data.isPaused);

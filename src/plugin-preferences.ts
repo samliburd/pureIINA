@@ -158,7 +158,7 @@ export function readCropModeDefaultPreference(): boolean {
  * (only when debug_mode is on and debug_cmd_find is non-empty).
  */
 export function applyDebugCommandRewrite(command: string): string {
-  if (!Boolean(preferences.get(PLUGIN_PREFERENCE_KEYS.debugMode))) return command;
+  if (!preferences.get(PLUGIN_PREFERENCE_KEYS.debugMode)) return command;
   const findStr = preferences.get(PLUGIN_PREFERENCE_KEYS.debugCmdFind);
   if (typeof findStr !== "string" || findStr.length === 0) return command;
   const replaceVal = preferences.get(PLUGIN_PREFERENCE_KEYS.debugCmdReplace);

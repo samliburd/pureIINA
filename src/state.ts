@@ -130,7 +130,7 @@ export class AppState {
   getExternalAudioStreamUrl(): string | null {
     if (this.audioCodec === "none" || this.outputFormat === "gif") return null;
     try {
-      const tracks = mpv.getNative<Array<Record<string, any>>>("track-list");
+      const tracks = mpv.getNative<MpvTrackListEntry[]>("track-list");
       if (!Array.isArray(tracks)) return null;
       const extAudio = tracks.find(
         (t) =>
@@ -142,7 +142,7 @@ export class AppState {
           t["external-filename"].trim().length > 0 &&
           !t["external-filename"].startsWith("edl://"),
       );
-      return extAudio ? extAudio["external-filename"].trim() : null;
+      return extAudio?.["external-filename"] ? extAudio["external-filename"].trim() : null;
     } catch {
       return null;
     }

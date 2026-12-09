@@ -3,7 +3,7 @@ import {
   hexToBytes,
   verifyDetachedPGPSignatureAsync,
 } from "./crypto-pgp";
-import { logToConsoleAndOSD } from "./plugin-logger";
+import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { BINARY_DIR_PATH, BINARY_PATH } from "./ffmpeg-discovery";
 import { saveFFMPEGPathPreference } from "./plugin-preferences";
 
@@ -15,7 +15,6 @@ const FFMPEG_ZIP_PSEUDO_PATH = "@tmp/ffmpeg.zip";
 const FFMPEG_SIG_PSEUDO_PATH = "@tmp/ffmpeg.zip.sig";
 const FFMPEG_TRAILER_PSEUDO_PATH = "@tmp/ffmpeg.sig.trailer";
 const FFMPEG_ZIP_PATH = utils.resolvePath(FFMPEG_ZIP_PSEUDO_PATH);
-const FFMPEG_SIG_PATH = utils.resolvePath(FFMPEG_SIG_PSEUDO_PATH);
 const FFMPEG_TRAILER_PATH = utils.resolvePath(FFMPEG_TRAILER_PSEUDO_PATH);
 
 export interface EvermeetReleaseInfo {
@@ -42,16 +41,22 @@ function safeDeleteTmp(pseudoPath: string): void {
   }
 }
 
+/** The fields read from Evermeet's release-info JSON (everything else is ignored). */
+interface EvermeetReleaseApiResponse {
+  version?: string;
+  download?: { zip?: { url?: string; sig?: string; size?: number } };
+}
+
 /**
  * Fetches metadata for the latest Evermeet static macOS FFmpeg release.
  */
 export async function fetchLatestEvermeetRelease(): Promise<EvermeetReleaseInfo> {
-  const response = await http.get<Record<string, any>>(EVERMEET_RELEASE_INFO_URL, {
+  const response = await http.get<EvermeetReleaseApiResponse>(EVERMEET_RELEASE_INFO_URL, {
     params: {},
     headers: {},
     data: {},
   });
-  const info =
+  const info: EvermeetReleaseApiResponse | null =
     response?.data && typeof response.data === "object"
       ? response.data
       : response?.text
@@ -198,8 +203,8 @@ export async function downloadAndVerifyEvermeetFFMPEG(
       path: BINARY_PATH,
       version: release.version,
     };
-  } catch (error: any) {
-    const message = error?.message || String(error);
+  } catch (error) {
+    const message = describeCaughtError(error);
     console.log(`Evermeet FFmpeg setup failed: ${message}`);
     return {
       success: false,
@@ -227,8 +232,8 @@ export async function unzip(): Promise<number | undefined> {
       logToConsoleAndOSD(`ffmpeg extracted to ${BINARY_PATH}`);
     }
     return status;
-  } catch (error: any) {
-    logToConsoleAndOSD(`Unzip failed: ${error.message}`);
+  } catch (error) {
+    logToConsoleAndOSD(`Unzip failed: ${describeCaughtError(error)}`);
     return undefined;
   }
 }

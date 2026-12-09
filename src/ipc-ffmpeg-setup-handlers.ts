@@ -7,6 +7,7 @@ import {
   saveFFMPEGPathPreference,
 } from "./plugin-preferences";
 import { onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
+import { describeCaughtError } from "./plugin-logger";
 import { PluginWindowContext, getActiveFFMPEGPath, postSidebarSyncState } from "./plugin-window-context";
 
 const { core, file, utils } = iina;
@@ -69,9 +70,9 @@ async function testFFMPEGBinary(ctx: PluginWindowContext, requestedPath: string 
       const errLine = (stderr || "Unknown execution error").trim().split("\n")[0];
       postToSidebar("ffmpeg-test-result", { success: false, message: `Failed (exit ${status}): ${errLine}` });
     }
-  } catch (error: any) {
+  } catch (error) {
     if (ctx.isWindowClosing) return;
-    postToSidebar("ffmpeg-test-result", { success: false, message: `Failed: ${error?.message || error}` });
+    postToSidebar("ffmpeg-test-result", { success: false, message: `Failed: ${describeCaughtError(error)}` });
   }
 }
 

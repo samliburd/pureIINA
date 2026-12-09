@@ -14,6 +14,7 @@ export interface MpvTrackListEntry {
   lang?: string;
   codec?: string;
   external?: boolean;
+  selected?: boolean;
   "external-filename"?: string;
   "ff-index"?: number;
 }

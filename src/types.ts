@@ -31,6 +31,19 @@ export interface Rect {
     height: number;
 }
 
+/** The mpv `video-params` fields the plugin reads (all optional: mpv omits unknown ones). */
+export interface MpvVideoParams {
+    aspect?: number;
+    pixelformat?: string;
+    colormatrix?: string;
+    primaries?: string;
+    gamma?: string;
+    colorlevels?: string;
+    "plane-depth"?: number;
+    "average-bpp"?: number;
+    "sig-peak"?: number;
+}
+
 export interface VideoTrackInfo {
     trackTitle?: string;
     codec?: string;

@@ -1,8 +1,9 @@
 import { TimeUtils } from "./utils";
 import { alignCropRectToEvenBounds, formatCropString, parseCropString } from "./crop-geometry";
 import { callFFMPEG } from "./ffmpeg-runner";
-import { logToConsoleAndOSD } from "./plugin-logger";
+import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { AppState } from "./state";
+import { MpvVideoParams } from "./types";
 import { FFMPEGCommandBuilder } from "./command-builder";
 
 const { core, utils, sidebar, mpv } = iina;
@@ -33,7 +34,7 @@ export class VideoProcessor {
 
     if (!this.state.videoParamsLoaded) {
       try {
-        const videoParams = mpv.getNative<Record<string, any>>("video-params");
+        const videoParams = mpv.getNative<MpvVideoParams>("video-params");
         if (videoParams && typeof videoParams === "object" && Object.keys(videoParams).length > 0) {
           this.state.cachedVideoAspect =
             videoParams.aspect && Number(videoParams.aspect) > 0
@@ -332,10 +333,10 @@ export class VideoProcessor {
           error: true,
         });
       }
-    } catch (error: any) {
+    } catch (error) {
       sidebar.postMessage("ffmpeg-progress", { progress: null });
       sidebar.postMessage("ffmpeg-result", {
-        message: `Error: ${error.message || error}`,
+        message: `Error: ${describeCaughtError(error)}`,
         error: true,
       });
       logToConsoleAndOSD(`Error executing FFmpeg: ${error}`);

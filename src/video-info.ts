@@ -1,4 +1,4 @@
-import { VideoTrackInfo } from "./types";
+import { MpvVideoParams, VideoTrackInfo } from "./types";
 
 const { core, mpv } = iina;
 
@@ -28,7 +28,7 @@ export function getVideoTrackInfo(): VideoTrackInfo | null {
     }
 
     const currentTrack = core.video.currentTrack;
-    const videoParams = mpv.getNative<Record<string, any>>("video-params") || {};
+    const videoParams = mpv.getNative<MpvVideoParams>("video-params") || {};
 
     const codec =
       currentTrack?.codec ||
@@ -69,8 +69,9 @@ export function getVideoTrackInfo(): VideoTrackInfo | null {
 
     const info: VideoTrackInfo = {
       trackTitle:
-        (currentTrack as any)?.formattedTitle ||
-        (currentTrack as any)?.formattedTitie ||
+        currentTrack?.formattedTitle ||
+        // Some IINA builds expose the property misspelled as `formattedTitie`.
+        (currentTrack as { formattedTitie?: string } | null | undefined)?.formattedTitie ||
         currentTrack?.title ||
         undefined,
       codec: codec ? codec.toUpperCase() : undefined,

@@ -7,7 +7,7 @@
     "serve-sidebar": "parcel serve --target sidebar --dist-dir .parcel-serve/sidebar",
     "serve-overlay": "parcel serve --target overlay --dist-dir .parcel-serve/overlay",
     "build": "rm -rf dist .parcel-cache && parcel build --target overlay --no-content-hash && parcel build --target sidebar --no-content-hash && parcel build --target entry --no-content-hash && node tools/prune-webview-bundles.mjs",
-    "lint": "eslint .",
+    "lint": "eslint . && oxlint",
     "lint:html": "eslint \"**/*.html\""
   },
   "author": "",
@@ -21,6 +21,7 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "iina-plugin-definition": "^0.99.5",
+    "oxlint": "^1.97.0",
     "prettier": "^3.5.0",
     "process": "^0.11.10",
     "typescript": "^7.0.2"

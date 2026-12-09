@@ -1,9 +1,9 @@
 import { REGEX_WHITESPACE } from "./constants";
 
 /** Characters that never need shell quoting. */
-const SHELL_SAFE_ARGUMENT = /^[A-Za-z0-9_@%+=:,.\/-]+$/;
+const SHELL_SAFE_ARGUMENT = /^[A-Za-z0-9_@%+=:,./-]+$/;
 /** Shell-safe characters plus plain spaces (escaped as `\ `, the clipboard convention for filenames). */
-const SHELL_SAFE_ARGUMENT_WITH_SPACES = /^[A-Za-z0-9_@%+=:,.\/ -]+$/;
+const SHELL_SAFE_ARGUMENT_WITH_SPACES = /^[A-Za-z0-9_@%+=:,./ -]+$/;
 
 /**
  * Quotes one argument for pasting into a POSIX shell (zsh/bash).
