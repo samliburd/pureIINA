@@ -1,0 +1,29 @@
+.result-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+
+  .reveal-btn {
+    align-self: flex-start;
+    min-height: 26px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+
+  &.success {
+    background-color: var(--success-bg);
+    border: 1px solid var(--success-border);
+    color: var(--success-color);
+  }
+
+  &.error {
+    background-color: var(--error-bg);
+    border: 1px solid var(--error-border);
+    color: var(--error-color);
+  }
+}

@@ -1,0 +1,34 @@
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--glass-shadow);
+
+  .button-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+
+  .output-dir-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .run-ffmpeg-btn {
+    width: 100%;
+  }
+}

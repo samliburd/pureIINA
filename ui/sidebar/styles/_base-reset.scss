@@ -1,0 +1,24 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 12px 12px 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text-primary);
+  background-color: transparent;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+button {
+  margin: 0;
+}
