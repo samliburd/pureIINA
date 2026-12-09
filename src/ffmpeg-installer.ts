@@ -1,8 +1,5 @@
-import {
-  EVERMEET_FINGERPRINT,
-  hexToBytes,
-  verifyDetachedPGPSignatureAsync,
-} from "./crypto-pgp";
+import { EVERMEET_FINGERPRINT, verifyDetachedPGPSignatureAsync } from "./crypto-pgp";
+import { hexToBytes } from "./pgp-encoding";
 import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { BINARY_DIR_PATH, BINARY_PATH } from "./ffmpeg-discovery";
 import { saveFFMPEGPathPreference } from "./plugin-preferences";
