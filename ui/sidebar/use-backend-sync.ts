@@ -1,0 +1,37 @@
+import { useEffect } from 'react';
+import { onBackendMessage, postToBackend } from '../webview-ipc';
+import type { SidebarDispatch } from './sidebar-state';
+
+/**
+ * Feeds every backend message into the sidebar reducer, then asks for the full state
+ * (`request-sync`) on mount and again whenever the sidebar is focused or becomes visible.
+ */
+export function useBackendSync(dispatch: SidebarDispatch): void {
+  useEffect(() => {
+    onBackendMessage('time-update', (data) => dispatch({ type: 'time-update', data }));
+    onBackendMessage('sync-state', (data) => dispatch({ type: 'sync-state', data }));
+    onBackendMessage('ffmpeg-path-update', (data) => dispatch({ type: 'ffmpeg-path-update', data }));
+    onBackendMessage('crop-update', (data) => dispatch({ type: 'crop-update', data }));
+    onBackendMessage('command-result', (data) => dispatch({ type: 'command-result', data }));
+    onBackendMessage('ffmpeg-progress', (data) => dispatch({ type: 'ffmpeg-progress', data }));
+    onBackendMessage('ffmpeg-result', (data) => dispatch({ type: 'ffmpeg-result', data }));
+    onBackendMessage('video-update', (data) => dispatch({ type: 'video-update', data }));
+    onBackendMessage('ffmpeg-paths-found', (data) => dispatch({ type: 'ffmpeg-paths-found', data }));
+    onBackendMessage('ffmpeg-download-progress', (data) => dispatch({ type: 'ffmpeg-download-progress', data }));
+    onBackendMessage('ffmpeg-test-result', (data) => dispatch({ type: 'ffmpeg-test-result', data }));
+
+    postToBackend('request-sync', {});
+
+    const syncOnFocus = () => {
+      if (!document.hidden) {
+        postToBackend('request-sync', {});
+      }
+    };
+    window.addEventListener('focus', syncOnFocus);
+    document.addEventListener('visibilitychange', syncOnFocus);
+    return () => {
+      window.removeEventListener('focus', syncOnFocus);
+      document.removeEventListener('visibilitychange', syncOnFocus);
+    };
+  }, [dispatch]);
+}
