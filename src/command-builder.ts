@@ -99,7 +99,7 @@ export class FFMPEGCommandBuilder {
    * export without a typed filename gets a fresh timestamp.
    */
   private _resolveOutputPath(): string | null {
-    // Output dir precedence: Session outputDir > Preferences output_dir > Input file directory
+    // Output dir precedence: session outputDir > preference (online_output_dir or output_dir) > input file directory
     const resolvedOutputDir = this.state.getResolvedOutputDir();
     if (!resolvedOutputDir) {
       return null;

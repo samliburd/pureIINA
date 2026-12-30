@@ -2,6 +2,7 @@ import { DEFAULT_OUTPUT_FORMAT, DEFAULT_START_TIME } from "./constants";
 import {
   loadExportSettingsFromPreferences,
   readCropModeDefaultPreference,
+  readOnlineOutputDirPreference,
   readOutputDirPreference,
 } from "./plugin-preferences";
 import { buildDefaultOutputFilename } from "./output-filename";
@@ -30,7 +31,8 @@ export class AppState {
   offsetY: number = 0;
   normalizedCoordinates: Rect | null = null;
   timeArr: string[];
-  outputDir: string | null;
+  /** Output folder chosen in the sidebar for this window; null uses the preferences. */
+  outputDir: string | null = null;
   outputFilename: string = "";
   useCrop: boolean = false;
   showHud: boolean = false;
@@ -54,7 +56,6 @@ export class AppState {
 
   constructor() {
     this.timeArr = [DEFAULT_START_TIME, this.getFormattedDuration()];
-    this.outputDir = readOutputDirPreference();
 
     const cropModeDefault = readCropModeDefaultPreference();
     this.useCrop = cropModeDefault;
@@ -80,11 +81,19 @@ export class AppState {
     this.cachedVideoAspect = null;
   }
 
-  getResolvedOutputDir(): string | null {
+  /**
+   * Output folder from the sidebar, else the preference for this kind of input: online content
+   * has its own (home folder by default). Null means "next to the input file".
+   */
+  getConfiguredOutputDir(): string | null {
     if (this.outputDir && this.outputDir.trim().length > 0) {
       return this.outputDir.trim();
     }
-    return readOutputDirPreference() ?? this.getInputFileDirectory();
+    return this.isNetworkUrl() ? readOnlineOutputDirPreference() : readOutputDirPreference();
+  }
+
+  getResolvedOutputDir(): string | null {
+    return this.getConfiguredOutputDir() ?? this.getInputFileDirectory();
   }
 
   getFormattedDuration(): string {
@@ -152,9 +161,9 @@ export class AppState {
     return core.status.url || mpv.getString("path") || "";
   }
 
+  /** Whether the input is online content: any URL scheme except file:// (http, https, rtsp, ...). */
   isNetworkUrl(): boolean {
-    const url = this.getInputUrl().toLowerCase();
-    return url.startsWith("http://") || url.startsWith("https://");
+    return /^(?!file:)[a-z][a-z0-9+.-]*:\/\//i.test(this.getInputUrl());
   }
 
   /**

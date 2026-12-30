@@ -21,12 +21,13 @@ function isPrivateIPv4Host(host: string): boolean {
     a === 127 ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
-    (a === 169 && b === 254)
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127) // Tailscale (100.64.0.0/10)
   );
 }
 
 /**
- * Whether a URL points at a local network address: a private, loopback or link-local IP, a
+ * Whether a URL points at a local network address: a private, loopback, link-local or Tailscale IP, a
  * `.local` / `.lan` / `.home.arpa` name, or a single-word host such as `nas`. Decided from the
  * URL text only (no DNS lookup), so a public name that resolves to a LAN address is not local.
  */

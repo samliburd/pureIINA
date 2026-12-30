@@ -253,7 +253,7 @@
     <div class="pref-section">
       <label class="pref-label" for="output_dir">Default Output Directory</label>
       <p class="pref-help">
-        Optional absolute path to an export directory. If supplied, exported clips will be saved here instead of the input video's parent folder.
+        Optional absolute path to an export directory. If supplied, exported clips will be saved here instead of the input video's parent folder. Applies to local files.
         Can also be overridden per-session via the sidebar.
       </p>
       <input
@@ -261,6 +261,24 @@
         id="output_dir"
         data-pref-key="output_dir"
         placeholder="/Users/username/Movies/pureIINA"
+        spellcheck="false"
+        autocomplete="off"
+      />
+    </div>
+
+    <!-- 6. Default Output Directory for Online Content -->
+    <div class="pref-section">
+      <label class="pref-label" for="online_output_dir">Default Output Directory for Online Content</label>
+      <p class="pref-help">
+        Where clips from network streams are saved, including servers on your local network such as Plex.
+        The Default Output Directory above isn't used for these. Defaults to your home folder (<code>~</code>).
+        Can also be overridden per-session via the sidebar.
+      </p>
+      <input
+        type="text"
+        id="online_output_dir"
+        data-pref-key="online_output_dir"
+        placeholder="~"
         spellcheck="false"
         autocomplete="off"
       />

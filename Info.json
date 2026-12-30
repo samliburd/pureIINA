@@ -34,6 +34,7 @@
     "webm_target_size_kb": 4000,
     "crop_mode_default": false,
     "output_dir": "",
+    "online_output_dir": "~",
     "ffmpeg_setup_prompted": false,
     "debug_mode": false,
     "debug_cmd_find": "",

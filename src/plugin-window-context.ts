@@ -119,7 +119,7 @@ export function buildSidebarSyncState(ctx: PluginWindowContext): IPCSyncStateMes
     gifMaxDimension: appState.gifMaxDimension,
     webmTargetSizeKb: appState.webmTargetSizeKb,
     inputFileUrl: appState.getInputUrl(),
-    outputDir: appState.outputDir ?? undefined,
+    outputDir: appState.getConfiguredOutputDir() ?? "",
     tlsVerify: appState.tlsVerify,
     ffmpegSetupPrompted: isFFMPEGSetupPrompted(),
     burnSubtitles: appState.burnSubtitles,

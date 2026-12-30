@@ -18,7 +18,7 @@ import {
 } from "./constants";
 import { AudioCodec, QualityPreset, ScalePreset, VideoCodec } from "./types";
 
-const { preferences, file } = iina;
+const { preferences, file, utils } = iina;
 
 /**
  * IINA plugin preference keys. Each must match a key in Info.json `preferenceDefaults`
@@ -29,6 +29,7 @@ export const PLUGIN_PREFERENCE_KEYS = {
   ffmpegPath: "ffmpeg_path",
   ffmpegSetupPrompted: "ffmpeg_setup_prompted",
   outputDir: "output_dir",
+  onlineOutputDir: "online_output_dir",
   cropModeDefault: "crop_mode_default",
   debugMode: "debug_mode",
   debugCmdFind: "debug_cmd_find",
@@ -143,9 +144,22 @@ export function markFFMPEGSetupPrompted(): void {
   flushPluginPreferences();
 }
 
-/** Reads the default output directory preference, or null when unset. */
+/** Expands a leading `~` to the home folder and drops trailing slashes. FFmpeg runs without a shell, so `~` is never expanded for it. */
+function expandHomeFolderPath(path: string): string {
+  // IINA's resolvePath only accepts the "~/" form, not a bare "~".
+  const expanded = path === "~" || path.startsWith("~/") ? utils.resolvePath(path === "~" ? "~/" : path) : path;
+  return expanded.replace(/(.)\/+$/, "$1");
+}
+
+/** Reads the default output directory for local files, or null when unset. */
 export function readOutputDirPreference(): string | null {
-  return readTrimmedStringPreference(PLUGIN_PREFERENCE_KEYS.outputDir);
+  const path = readTrimmedStringPreference(PLUGIN_PREFERENCE_KEYS.outputDir);
+  return path ? expandHomeFolderPath(path) : null;
+}
+
+/** Reads the default output directory for online content (network streams, including LAN servers). The home folder when unset. */
+export function readOnlineOutputDirPreference(): string {
+  return expandHomeFolderPath(readTrimmedStringPreference(PLUGIN_PREFERENCE_KEYS.onlineOutputDir) ?? "~");
 }
 
 /** Whether crop mode should start enabled for each newly loaded file. */

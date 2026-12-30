@@ -119,7 +119,7 @@ You have two choices for encoding:
 
 #### Option A: Direct In-App Export
 
-1. Click **Set Output Dir** to select a target export folder on your Mac (defaults to the source video's folder if unset).
+1. Click **Set Output Dir** to select a target export folder on your Mac (defaults to the source video's folder, or your home folder for online streams; both defaults can be changed in the plugin's preferences).
 2. Click **Run FFmpeg**.
 3. A live progress bar and percentage indicator track encoding progress in real time (showing `Pass 1/2` and `Pass 2/2` for 2-pass WebM).
 4. When finished, a confirmation notification displays the saved file path along with a **Reveal in Finder** button.
