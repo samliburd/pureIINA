@@ -8,11 +8,18 @@ import { DEFAULT_START_TIME } from "./constants";
 import { readCropModeDefaultPreference } from "./plugin-preferences";
 import { invalidateVideoTrackInfoCache } from "./video-info";
 import { isLocalNetworkUrl } from "./local-network-url";
-import { onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
+import {
+  SIDEBAR_PAGE_PATH,
+  onSidebarMessage,
+  postToSidebar,
+  setSidebarViewSyncBuilder,
+} from "./plugin-ipc-bridge";
+import { closeStandaloneSidebarWindow, openStandaloneSidebarWindow } from "./standalone-window";
 import {
   PluginWindowContext,
   broadcastClipboardCommand,
   broadcastVideoState,
+  buildSidebarSyncState,
   createPluginWindowContext,
   postSidebarSyncState,
 } from "./plugin-window-context";
@@ -30,6 +37,7 @@ function registerPluginMenuItems(ctx: PluginWindowContext): void {
   const { appState, videoProcessor } = ctx;
 
   menu.addItem(menu.item("Open pureIINA Sidebar", () => sidebar.show()));
+  menu.addItem(menu.item("Open pureIINA Window", openStandaloneSidebarWindow));
 
   let lastCropMenuSelected = appState.useCrop;
   const cropMenuItem = menu.item(
@@ -95,11 +103,12 @@ function restartLoopPreviewAtEof(ctx: PluginWindowContext): void {
 }
 
 event.on("iina.window-loaded", () => {
-  sidebar.loadFile("dist/ui/sidebar/index.html");
+  sidebar.loadFile(SIDEBAR_PAGE_PATH);
   overlay.loadFile("dist/ui/overlay/index.html");
 
   event.on("iina.window-will-close", () => {
     ctx.isWindowClosing = true;
+    closeStandaloneSidebarWindow();
   });
 
   initializeFFMPEGPathForWindow(ctx);
@@ -110,6 +119,7 @@ event.on("iina.window-loaded", () => {
     resetStateForLoadedFile(ctx);
   });
 
+  setSidebarViewSyncBuilder(() => buildSidebarSyncState(ctx));
   onSidebarMessage("request-sync", () => postSidebarSyncState(ctx));
   registerPlaybackAndCropHandlers(ctx);
   registerExportSettingsHandlers(ctx);
