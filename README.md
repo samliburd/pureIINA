@@ -119,6 +119,12 @@ This compiles:
    - **Preview Crop**: Toggle black masking bars around the crop box to preview the final framing.
 3. All crop values are automatically validated against the source resolution and rounded to even integers to prevent chroma subsampling errors during encoding.
 
+### Using the Standalone Window
+
+The sidebar covers part of the video, which can make cropping harder. Click **Open standalone window** at the top of the sidebar (or choose **Plugins > pureIINA > Open pureIINA Window**) to move the same controls into their own window beside the player. Click **Open sidebar** to move them back. Your settings carry over, and the window closes with the player.
+
+<img src="./img/screenshot_standalone.webp" width="393" alt="Standalone window with the trim, export and crop controls, and an Open sidebar button at the top">
+
 ### Workflow 3: Exporting Your Video
 
 You have two choices for encoding:
@@ -147,6 +153,14 @@ ffmpeg -ss 00:01:24.500 -to 00:01:48.200 \
 ```
 
 3. Click **Copy** (or copy manually) and run it in any terminal window.
+
+---
+
+## Plugin Settings
+
+Open IINA's **Settings > Plugins** and select **pureIINA** to set the FFmpeg path, default codecs, crop mode, and default output folders. Local files and online streams have separate output folders.
+
+![pureIINA settings: FFmpeg path, default codecs, crop mode and output directories](./img/settings_plugins.webp "Plugin settings")
 
 ---
 
