@@ -106,7 +106,8 @@ event.on("iina.window-loaded", () => {
   registerPluginMenuItems(ctx);
 
   event.on("iina.file-loaded", () => {
-    if (ctx.isWindowClosing) return;
+    // IINA reuses a closed player window for the next file without emitting iina.window-loaded again.
+    ctx.isWindowClosing = false;
     resetStateForLoadedFile(ctx);
   });
 
