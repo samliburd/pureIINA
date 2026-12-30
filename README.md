@@ -4,6 +4,10 @@
 
 `pureIINA` is a media processing plugin designed specifically for the macOS open-source media player [IINA](https://iina.io) (inspired by the `purempv` script). It bridges interactive playback inspection with the power of FFmpeg, allowing you to visually cut, crop, tone-map, and export video clips directly from the player interface without opening a heavy non-linear video editor.
 
+![Crop Mode in IINA: a crop box drawn on the video, with the pureIINA sidebar showing crop values and offset sliders](./img/screenshot_crop.webp "Crop Mode")
+
+_Video in screenshots: [Cosmos Laundromat](https://studio.blender.org/films/cosmos-laundromat/) © Blender Foundation, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)._
+
 ---
 
 ## High-Level Summary
@@ -93,6 +97,8 @@ This compiles:
 
 ### Workflow 1: Precision Video Trimming
 
+![Sidebar with start and end times, playback step buttons and the format menu open](./img/screenshot_options.webp "Trim controls and export formats")
+
 1. Play, pause, or step `-5s` / `-1s` / `-1f` and `+1f` / `+1s` / `+5s` to find the desired beginning of your clip.
 2. Click **Set Start** in the sidebar. The start timestamp updates to the current playback time (`HH:MM:SS.mmm`).
 3. Scrub or step to the end of the scene and click **Set End**.
@@ -126,6 +132,8 @@ You have two choices for encoding:
 
 #### Option B: Clipboard / Terminal Command
 
+![Sidebar showing the generated FFmpeg command with a Copy button](./img/screenshot_command.webp "FFmpeg command")
+
 1. Click **Show Command** (toggles to **Hide Command** while open).
 2. A drawer reveals the complete, production-ready FFmpeg command with all trimming, cropping, colorimetry, and encoding flags applied (or separate **PASS 1** and **PASS 2** cards for 2-pass WebM):
 
@@ -145,6 +153,8 @@ ffmpeg -ss 00:01:24.500 -to 00:01:48.200 \
 ## FFmpeg Configuration & Provisioning
 
 `pureIINA` requires an accessible `ffmpeg` executable.
+
+![First-run FFmpeg Setup card with Search Mac and Download FFmpeg buttons](./img/screenshot_ffmpeg_setup.webp "FFmpeg setup")
 
 1. Open the collapsible **FFmpeg Settings** section in the sidebar.
 2. If FFmpeg is already installed on your Mac, click **Find ffmpeg**. The plugin checks common direct locations (`/opt/homebrew/bin/ffmpeg`, `/usr/local/bin/ffmpeg`, `~/.local/bin/ffmpeg`, `~/bin/ffmpeg`, `/opt/local/bin/ffmpeg`, `@data/bin/ffmpeg`) and falls back to searching your login shell `PATH`.
