@@ -122,7 +122,7 @@ export const INITIAL_SIDEBAR_STATE: SidebarState = {
   audioCodec: 'aac',
   qualityPreset: 'high',
   scalePreset: 'original',
-  gifFps: 15,
+  gifFps: 12,
   gifSpeed: 1,
   gifMaxDimension: 540,
   webmTargetSizeKb: 4000,

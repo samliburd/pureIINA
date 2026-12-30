@@ -106,7 +106,7 @@ export function isValidScalePreset(value: unknown): value is ScalePreset {
   );
 }
 
-export const DEFAULT_GIF_FPS = 15;
+export const DEFAULT_GIF_FPS = 12;
 export const DEFAULT_GIF_SPEED = 1;
 export const DEFAULT_GIF_MAX_DIMENSION = 540;
 
