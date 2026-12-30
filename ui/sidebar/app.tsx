@@ -10,6 +10,7 @@ import { OutputSettings } from './output/output-settings';
 import { ResultMessage } from './export/result-message';
 import { INITIAL_SIDEBAR_STATE, sidebarReducer } from './state/sidebar-state';
 import { TimeControls } from './trim/time-controls';
+import { ViewSwitch } from './view/view-switch';
 import { useBackendSync } from './state/use-backend-sync';
 
 /**
@@ -27,6 +28,8 @@ const App = () => {
 
   return (
     <div className="sidebar-container">
+      <ViewSwitch view={state.view} />
+
       {(!state.ffmpegSetupPrompted || state.keepSetupCardOpen) && (
         <FFmpegSetupCard
           ffmpegSetupPrompted={state.ffmpegSetupPrompted}

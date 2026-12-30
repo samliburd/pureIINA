@@ -14,7 +14,11 @@ import {
   postToSidebar,
   setSidebarViewSyncBuilder,
 } from "./plugin-ipc-bridge";
-import { closeStandaloneSidebarWindow, openStandaloneSidebarWindow } from "./standalone-window";
+import {
+  closeStandaloneSidebarWindow,
+  openSidebarAndCloseStandaloneWindow,
+  openStandaloneSidebarWindow,
+} from "./standalone-window";
 import {
   PluginWindowContext,
   broadcastClipboardCommand,
@@ -25,6 +29,7 @@ import {
 } from "./plugin-window-context";
 import { registerOverlayCropHandlers, registerPlaybackAndCropHandlers } from "./ipc-playback-crop-handlers";
 import { registerExportSettingsHandlers } from "./ipc-export-settings-handlers";
+import { registerSidebarViewHandlers } from "./ipc-sidebar-view-handlers";
 import { registerDiagnosticsHandlers } from "./ipc-diagnostics-handlers";
 import { initializeFFMPEGPathForWindow, registerFFMPEGSetupHandlers } from "./ipc-ffmpeg-setup-handlers";
 
@@ -36,7 +41,7 @@ const ctx = createPluginWindowContext();
 function registerPluginMenuItems(ctx: PluginWindowContext): void {
   const { appState, videoProcessor } = ctx;
 
-  menu.addItem(menu.item("Open pureIINA Sidebar", () => sidebar.show()));
+  menu.addItem(menu.item("Open pureIINA Sidebar", openSidebarAndCloseStandaloneWindow));
   menu.addItem(menu.item("Open pureIINA Window", openStandaloneSidebarWindow));
 
   let lastCropMenuSelected = appState.useCrop;
@@ -115,7 +120,8 @@ event.on("iina.window-loaded", () => {
   registerPluginMenuItems(ctx);
 
   event.on("iina.file-loaded", () => {
-    if (ctx.isWindowClosing) return;
+    // IINA reuses a closed player window for the next file without emitting iina.window-loaded again.
+    ctx.isWindowClosing = false;
     resetStateForLoadedFile(ctx);
   });
 
@@ -125,6 +131,7 @@ event.on("iina.window-loaded", () => {
   registerExportSettingsHandlers(ctx);
   registerFFMPEGSetupHandlers(ctx);
   registerDiagnosticsHandlers(ctx);
+  registerSidebarViewHandlers();
 
   event.on("iina.plugin-overlay-loaded", () => {
     registerOverlayCropHandlers(ctx);

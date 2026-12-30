@@ -1,6 +1,6 @@
 import { loadSidebarPageInStandaloneWindow } from "./plugin-ipc-bridge";
 
-const { core, standaloneWindow } = iina;
+const { core, sidebar, standaloneWindow } = iina;
 
 /** IINA's default sidebar width. */
 const STANDALONE_WINDOW_WIDTH = 360;
@@ -27,7 +27,7 @@ function placeStandaloneWindowBesidePlayer(): void {
   standaloneWindow.setFrame(width, height, x, screen ? Math.max(y, screen.y) : y);
 }
 
-/** Opens the sidebar's controls in a standalone window. Reopening keeps the size and position the user chose. */
+/** Opens the sidebar's controls in a standalone window and hides the sidebar. Reopening keeps the size and position the user chose. */
 export function openStandaloneSidebarWindow(): void {
   if (loadSidebarPageInStandaloneWindow()) {
     standaloneWindow.setProperty({ title: "Controls" });
@@ -35,6 +35,13 @@ export function openStandaloneSidebarWindow(): void {
   }
   hasOpenedStandaloneWindow = true;
   standaloneWindow.open();
+  sidebar.hide();
+}
+
+/** Shows the sidebar and closes the standalone window. */
+export function openSidebarAndCloseStandaloneWindow(): void {
+  sidebar.show();
+  closeStandaloneSidebarWindow();
 }
 
 /** Closes the standalone window with its player. IINA's close() would create the window if it had never been opened. */

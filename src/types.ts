@@ -286,6 +286,14 @@ export interface IPCDiagnosticsMessage {
     diagnostics: DiagnosticsSnapshot;
 }
 
+/** Where a copy of the sidebar page is running. */
+export type SidebarPageView = "sidebar" | "standaloneWindow";
+
+/** Tells a copy of the sidebar page which view it is, so it can offer to switch to the other one. */
+export interface IPCSidebarPageViewMessage {
+    view: SidebarPageView;
+}
+
 /**
  * IPC channel map: messages the sidebar webview sends to the backend (`window.iina.postMessage`
  * in ui/sidebar, `onSidebarMessage` in src). Add a channel here before handling it.
@@ -323,6 +331,8 @@ export interface SidebarToBackendMessages {
     "dismiss-ffmpeg-setup": EmptyIPCMessage;
     "download-ffmpeg": EmptyIPCMessage;
     "request-diagnostics": EmptyIPCMessage;
+    "open-standalone-window": EmptyIPCMessage;
+    "open-sidebar": EmptyIPCMessage;
 }
 
 /** IPC channel map: messages the backend sends to the sidebar webview (`postToSidebar`). */
@@ -339,6 +349,7 @@ export interface BackendToSidebarMessages {
     "ffmpeg-paths-found": IPCFFMPEGPathsFoundMessage;
     "ffmpeg-test-result": IPCFFMPEGTestResultMessage;
     "diagnostics": IPCDiagnosticsMessage;
+    "sidebar-page-view": IPCSidebarPageViewMessage;
 }
 
 /** IPC channel map: messages the overlay webview sends to the backend (`onOverlayMessage`). */

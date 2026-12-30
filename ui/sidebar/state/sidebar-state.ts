@@ -9,12 +9,14 @@ import type {
   IPCFFMPEGProgressMessage,
   IPCFFMPEGResultMessage,
   IPCFFMPEGTestResultMessage,
+  IPCSidebarPageViewMessage,
   IPCSyncStateMessage,
   IPCTimeUpdateMessage,
   IPCUpdateMessage,
   OutputFormat,
   QualityPreset,
   ScalePreset,
+  SidebarPageView,
   SubtitleBurnTrackSummary,
   VideoCodec,
 } from '../../../src/types';
@@ -49,6 +51,8 @@ export interface FFmpegPathStatus {
 
 /** Everything the sidebar shows. The backend owns most of it and sends it in messages. */
 export interface SidebarState {
+  /** Whether this page is the sidebar or the standalone window; null until the backend says. */
+  view: SidebarPageView | null;
   // Trim and playback
   startTime: string;
   endTime: string;
@@ -107,6 +111,7 @@ export interface SidebarState {
 
 /** The sidebar before the backend's first sync-state arrives. */
 export const INITIAL_SIDEBAR_STATE: SidebarState = {
+  view: null,
   startTime: '00:00:00.000',
   endTime: '-',
   isPaused: true,
@@ -157,6 +162,7 @@ export const INITIAL_SIDEBAR_STATE: SidebarState = {
 
 /** A backend message (named after its channel), or `update` for a change made in the sidebar. */
 export type SidebarAction =
+  | { type: 'sidebar-page-view'; data: IPCSidebarPageViewMessage }
   | { type: 'sync-state'; data: IPCSyncStateMessage }
   | { type: 'time-update'; data: IPCTimeUpdateMessage }
   | { type: 'video-update'; data: IPCUpdateMessage }
@@ -249,6 +255,8 @@ function appendDownloadStep(
 /** Applies a backend message or a sidebar edit. The backend's messages are authoritative. */
 export function sidebarReducer(state: SidebarState, action: SidebarAction): SidebarState {
   switch (action.type) {
+    case 'sidebar-page-view':
+      return applyChanges(state, { view: action.data.view });
     case 'sync-state':
       return applyChanges(state, syncStateChanges(state, action.data));
     case 'time-update':
