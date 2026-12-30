@@ -65,35 +65,26 @@ export class FFMPEGCommandBuilder {
     return CODEC_CONFIGS[this.state.codec] || CODEC_CONFIGS[DEFAULT_CODEC];
   }
 
-  private _isNetworkInput(filename: string): boolean {
-    return (
-      filename.startsWith("http://") ||
-      filename.startsWith("https://") ||
-      this.state.isNetworkUrl()
-    );
+  /** `-tls_verify 0` when verification is off. https:// only: FFmpeg fails with "Option not found" on other inputs. */
+  private _buildTlsArgs(inputUrl: string): string[] {
+    return !this.state.tlsVerify && /^https:\/\//i.test(inputUrl) ? ["-tls_verify", "0"] : [];
   }
 
   private _resolveInputs(filename: string, includeExternalAudio: boolean): {
-    isNetwork: boolean;
     tlsArgs: string[];
     seekArgs: string[];
     extAudioUrl: string | null;
     hasExternalAudio: boolean;
     audioTlsArgs: string[];
   } {
-    const isNetwork = this._isNetworkInput(filename);
-    const tlsArgs = !this.state.tlsVerify && isNetwork ? ["-tls_verify", "0"] : [];
+    const tlsArgs = this._buildTlsArgs(filename);
     const seekArgs = ["-ss", this.state.timeArr[0], "-to", this.state.timeArr[1]];
 
     const extAudioUrl = includeExternalAudio ? this.state.getExternalAudioStreamUrl() : null;
     const hasExternalAudio = Boolean(extAudioUrl && extAudioUrl !== filename);
-    const audioTlsArgs =
-      hasExternalAudio && !this.state.tlsVerify && this._isNetworkInput(extAudioUrl!)
-        ? ["-tls_verify", "0"]
-        : [];
+    const audioTlsArgs = hasExternalAudio ? this._buildTlsArgs(extAudioUrl!) : [];
 
     return {
-      isNetwork,
       tlsArgs,
       seekArgs,
       extAudioUrl,

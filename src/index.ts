@@ -7,6 +7,7 @@ import { TimeUtils } from "./utils";
 import { DEFAULT_START_TIME } from "./constants";
 import { readCropModeDefaultPreference } from "./plugin-preferences";
 import { invalidateVideoTrackInfoCache } from "./video-info";
+import { isLocalNetworkUrl } from "./local-network-url";
 import { onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
 import {
   PluginWindowContext,
@@ -54,7 +55,7 @@ function registerPluginMenuItems(ctx: PluginWindowContext): void {
   };
 }
 
-/** Resets trim points, crop mode and loop preview for a newly loaded file. */
+/** Resets trim points, crop mode, loop preview and TLS verification for a newly loaded file. */
 function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   const { appState, videoProcessor } = ctx;
   appState.invalidateMediaCache();
@@ -63,7 +64,8 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   const duration = appState.getFormattedDuration();
   appState.timeArr[0] = DEFAULT_START_TIME;
   appState.timeArr[1] = duration;
-  appState.tlsVerify = true;
+  // LAN servers (e.g. Plex) usually have certificates FFmpeg can't verify by IP address.
+  appState.tlsVerify = !isLocalNetworkUrl(appState.getResolvedStreamInput());
   appState.previewCrop = false;
   videoProcessor.resetPreviewLoop();
 
@@ -75,6 +77,8 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   postToSidebar("time-update", { type: "start", time: appState.timeArr[0] });
   postToSidebar("time-update", { type: "end", time: duration });
   broadcastVideoState(ctx);
+  postSidebarSyncState(ctx);
+  broadcastClipboardCommand(ctx);
 }
 
 /** Restarts playback at the trim start when loop preview is on and playback hits EOF. */
