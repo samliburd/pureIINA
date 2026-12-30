@@ -28,7 +28,7 @@
     "audio_codec": "aac",
     "quality_preset": "high",
     "scale_preset": "original",
-    "gif_fps": 15,
+    "gif_fps": 12,
     "gif_speed": 1,
     "gif_max_dimension": 540,
     "webm_target_size_kb": 4000,
