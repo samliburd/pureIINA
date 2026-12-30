@@ -1,7 +1,7 @@
 {
   "name": "pureIINA",
   "identifier": "com.pureiina.io",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Interactive video crop, trim, re-encode, tone-map, and export plugin for IINA (homage to pureMPV)",
   "author": {
     "name": "pureIINA",

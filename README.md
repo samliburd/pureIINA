@@ -49,6 +49,10 @@ _Video in screenshots: [Cosmos Laundromat](https://studio.blender.org/films/cosm
 
 ## Installation & Setup
 
+### Install the Release Package
+
+Download the latest `pureIINA-<version>.iinaplgz` from this repository's **Releases** page and open it with IINA. You don't need Node.js or pnpm. Follow the steps below only if you want to build the plugin from source.
+
 ### 1. Clone into IINA's Plugin Directory
 
 Clone the repository directly into IINA's local plugins directory:
