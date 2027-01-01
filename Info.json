@@ -1,12 +1,14 @@
 {
   "name": "pureIINA",
   "identifier": "com.pureiina.io",
+  "ghRepo": "samliburd/pureIINA",
   "version": "1.2.0",
+  "ghVersion": 2,
   "description": "Interactive video crop, trim, re-encode, tone-map, and export plugin for IINA (homage to pureMPV)",
   "author": {
-    "name": "pureIINA",
+    "name": "samliburd",
     "email": "",
-    "url": ""
+    "url": "https://github.com/samliburd/pureIINA"
   },
   "entry": "dist/index.js",
   "permissions": [

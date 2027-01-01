@@ -60,7 +60,7 @@ Clone the repository directly into IINA's local plugins directory:
 ```bash
 mkdir -p "$HOME/Library/Application Support/com.colliderli.iina/plugins"
 cd "$HOME/Library/Application Support/com.colliderli.iina/plugins"
-git clone <repository-url> pureIINA
+git clone https://github.com/samliburd/pureIINA.git
 cd pureIINA
 ```
 
