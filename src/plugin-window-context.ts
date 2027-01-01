@@ -46,20 +46,27 @@ export function getActiveFFMPEGPath(ctx: PluginWindowContext): string | null {
 
 /**
  * Sends the crop box to both webviews and shows the overlay (clickable) only while crop mode
- * or the HUD is on; otherwise hides it so clicks pass through to IINA.
+ * or the HUD is on, or the keybinds list is open; otherwise hides it so clicks pass through to IINA.
  */
 export function broadcastCropState(ctx: PluginWindowContext): void {
   const payload: IPCCropUpdateMessage = { cropBox: ctx.appState.normalizedCoordinates };
   postToSidebar("crop-update", payload);
   postToOverlay("crop-update", payload);
 
-  if (ctx.appState.useCrop || ctx.appState.showHud) {
+  if (ctx.appState.useCrop || ctx.appState.showHud || ctx.appState.showKeybindsOverlay) {
     overlay.show();
     overlay.setClickable(true);
   } else {
     overlay.hide();
     overlay.setClickable(false);
   }
+}
+
+/** Shows or hides the keyboard shortcuts (keybinds) list over the video. */
+export function setKeybindsOverlayVisible(ctx: PluginWindowContext, visible: boolean): void {
+  ctx.appState.showKeybindsOverlay = visible;
+  postToOverlay("keybinds-overlay-update", { visible });
+  broadcastCropState(ctx);
 }
 
 /** Recomputes video display geometry and sends video + crop state to both webviews. */

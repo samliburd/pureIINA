@@ -4,6 +4,7 @@ import {
   broadcastClipboardCommand,
   broadcastCropState,
   broadcastVideoState,
+  setKeybindsOverlayVisible,
 } from "./plugin-window-context";
 import { IPCSetCropStringMessage, IPCTimeUpdateMessage } from "./types";
 
@@ -18,7 +19,7 @@ function handleSetCropString(ctx: PluginWindowContext, data: IPCSetCropStringMes
 }
 
 /** Marks the trim start (index 0) or end (index 1) at the current playback position. */
-function handleSetTrimPoint(ctx: PluginWindowContext, type: IPCTimeUpdateMessage["type"]): void {
+export function handleSetTrimPoint(ctx: PluginWindowContext, type: IPCTimeUpdateMessage["type"]): void {
   const { appState, videoProcessor } = ctx;
   const time = videoProcessor.setTimePosition(type === "start" ? 0 : 1);
   core.osd(type === "start" ? `Start time: ${time}` : `End time: ${time}`);
@@ -31,7 +32,8 @@ function handleSetTrimPoint(ctx: PluginWindowContext, type: IPCTimeUpdateMessage
 }
 
 /**
- * Registers sidebar handlers for playback control (pause, seek, frame step), trim points,
+ * Registers sidebar handlers for playback control (pause, seek, frame step), trim points
+ * (set and skip to),
  * loop preview and crop mode.
  */
 export function registerPlaybackAndCropHandlers(ctx: PluginWindowContext): void {
@@ -67,6 +69,12 @@ export function registerPlaybackAndCropHandlers(ctx: PluginWindowContext): void 
     broadcastVideoState(ctx);
   });
 
+  onSidebarMessage("seek-to-trim-point", (data) => {
+    if (data?.type === "start" || data?.type === "end") {
+      videoProcessor.seekToTrimPoint(data.type);
+    }
+  });
+
   onSidebarMessage("toggle-crop", () => {
     videoProcessor.toggleCrop();
     ctx.syncCropMenuItem();
@@ -90,10 +98,11 @@ export function registerPlaybackAndCropHandlers(ctx: PluginWindowContext): void 
 }
 
 /**
- * Registers overlay handlers (drag-to-crop and the ready handshake).
+ * Registers overlay handlers (drag-to-crop, closing the keybinds list and the ready handshake).
  * Call inside the `iina.plugin-overlay-loaded` event.
  */
 export function registerOverlayCropHandlers(ctx: PluginWindowContext): void {
   onOverlayMessage("set-crop-string", (data) => handleSetCropString(ctx, data));
+  onOverlayMessage("close-keybinds-overlay", () => setKeybindsOverlayVisible(ctx, false));
   onOverlayMessage("overlay-ready", () => broadcastVideoState(ctx));
 }

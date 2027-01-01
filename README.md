@@ -106,7 +106,7 @@ This compiles:
 1. Play, pause, or step `-5s` / `-1s` / `-1f` and `+1f` / `+1s` / `+5s` to find the desired beginning of your clip.
 2. Click **Set Start** in the sidebar. The start timestamp updates to the current playback time (`HH:MM:SS.mmm`).
 3. Scrub or step to the end of the scene and click **Set End**.
-4. Click **Preview Loop: OFF** to toggle **Preview Loop: ON** and continuously loop playback between your chosen start and end timestamps.
+4. Click **Preview Loop: OFF** to toggle **Preview Loop: ON** and continuously loop playback between your chosen start and end timestamps. Use **Skip to Start** and **Skip to End** below it to jump to either point.
 5. Enter your desired output filename in the **Output Filename** field (e.g., `clip.mp4`). If you omit the extension, the selected format extension is automatically appended.
 6. Choose your **Format** (`MP4`, `MKV`, `MOV`, `WebM`, or `GIF`), **Quality** (`High`, `Balanced`, or `Compact`), **Video Codec** (`x264`, `x265`, `h264_videotoolbox`, `hevc_videotoolbox`, or `Copy`), **Audio Codec** (`AAC`, `Copy`, `ALAC`, `Opus`, `MP3`, or `None`), and **Resolution / Scale** (`Original`, `1080p`, `720p`, `480p`, or `50%`).
    - Selecting **GIF** reveals **Framerate (FPS)**, **Speed**, and **Max Dimension** controls and uses two-step palette generation (`palettegen`/`paletteuse`) with Lanczos scaling.
@@ -125,9 +125,23 @@ This compiles:
 
 ### Using the Standalone Window
 
-The sidebar covers part of the video, which can make cropping harder. Click **Open standalone window** at the top of the sidebar (or choose **Plugins > pureIINA > Open pureIINA Window**) to move the same controls into their own window beside the player. Click **Open sidebar** to move them back. Your settings carry over, and the window closes with the player.
+The sidebar covers part of the video, which can make cropping harder. Click **Open standalone window** at the top of the sidebar (or choose **Plugins > pureIINA > Toggle pureIINA Window**) to move the same controls into their own window beside the player. Click **Open sidebar** to move them back. Your settings carry over, and the window closes with the player.
 
 <img src="./img/screenshot_standalone.webp" width="393" alt="Standalone window with the trim, export and crop controls, and an Open sidebar button at the top">
+
+### Keyboard Shortcuts
+
+| Action | Shortcut |
+| :-- | :-- |
+| Open or close sidebar / window | `⌥⌘P` / `⌥⇧⌘P` |
+| Set start / end | `⌥⌘S` / `⌥⌘E` |
+| Skip to start / end | `⌥⇧⌘S` / `⌥⇧⌘E` |
+| Toggle crop mode | `⌥⌘C` |
+| Toggle preview loop | `⌥⌘L` |
+| Set output folder | `⌥⌘F` |
+| Show keybinds | `⌥⌘K` |
+
+**Show Keybinds** lists these over the video. Click anywhere to close the list. The same actions are in IINA's **Plugins** menu. If your IINA key bindings already use one of these shortcuts, IINA keeps your binding.
 
 ### Workflow 3: Exporting Your Video
 

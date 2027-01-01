@@ -41,6 +41,19 @@ function savedSetting<Key extends keyof ExportSettings>(
   };
 }
 
+/** Opens the output folder (output directory) dialog and uses the chosen folder for this window's exports. */
+export function chooseOutputDirForWindow(ctx: PluginWindowContext): void {
+  // Note: IINA 1.5.2 never settles chooseFile() when the panel is cancelled.
+  void UserPrompts.promptOutputDir().then((newDir) => {
+    if (newDir) {
+      ctx.appState.outputDir = newDir;
+      core.osd(`Output directory: ${newDir}`);
+      broadcastClipboardCommand(ctx);
+      postSidebarSyncState(ctx);
+    }
+  });
+}
+
 /**
  * Registers sidebar handlers for export settings (codec, format, presets, GIF/WebM options,
  * filename, output folder, TLS), the command preview, running FFmpeg and revealing the output.
@@ -105,17 +118,7 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
     broadcastClipboardCommand(ctx);
   });
 
-  onSidebarMessage("set-output-dir", () => {
-    // Note: IINA 1.5.2 never settles chooseFile() when the panel is cancelled.
-    void UserPrompts.promptOutputDir().then((newDir) => {
-      if (newDir) {
-        appState.outputDir = newDir;
-        core.osd(`Output directory: ${newDir}`);
-        broadcastClipboardCommand(ctx);
-        postSidebarSyncState(ctx);
-      }
-    });
-  });
+  onSidebarMessage("set-output-dir", () => chooseOutputDirForWindow(ctx));
 
   onSidebarMessage("get-command", () => broadcastClipboardCommand(ctx));
 

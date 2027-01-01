@@ -5,6 +5,7 @@ import type { SidebarDispatch } from './sidebar-state';
 /**
  * Feeds every backend message into the sidebar reducer, then asks for the full state
  * (`request-sync`) on mount and again whenever the sidebar is focused or becomes visible.
+ * Also reports when the page is shown or hidden (`sidebar-page-visibility`).
  */
 export function useBackendSync(dispatch: SidebarDispatch): void {
   useEffect(() => {
@@ -22,17 +23,22 @@ export function useBackendSync(dispatch: SidebarDispatch): void {
     onBackendMessage('ffmpeg-test-result', (data) => dispatch({ type: 'ffmpeg-test-result', data }));
 
     postToBackend('request-sync', {});
+    if (!document.hidden) postToBackend('sidebar-page-visibility', { visible: true });
 
     const syncOnFocus = () => {
       if (!document.hidden) {
         postToBackend('request-sync', {});
       }
     };
+    const handleVisibilityChange = () => {
+      postToBackend('sidebar-page-visibility', { visible: !document.hidden });
+      syncOnFocus();
+    };
     window.addEventListener('focus', syncOnFocus);
-    document.addEventListener('visibilitychange', syncOnFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.removeEventListener('focus', syncOnFocus);
-      document.removeEventListener('visibilitychange', syncOnFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [dispatch]);
 }

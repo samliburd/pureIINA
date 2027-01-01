@@ -8,13 +8,14 @@ interface TimeControlsProps {
   previewLoop: boolean;
 }
 
-/** Trim start/end, seek and frame-step buttons, play/pause, and the preview loop toggle. */
+/** Trim start/end, seek and frame-step buttons, play/pause, the preview loop toggle, and skip to start/end. */
 export const TimeControls = memo(function TimeControls({ startTime, endTime, isPaused, previewLoop }: TimeControlsProps) {
   const handleSetStart = () => postToBackend('set-start-time', {});
   const handleSetEnd = () => postToBackend('set-end-time', {});
   const handleTogglePause = () => postToBackend('toggle-pause', {});
   const handleSeek = (seconds: number) => postToBackend('seek', { seconds });
   const handleFrameStep = (direction: 'forward' | 'backward') => postToBackend('frame-step', { direction });
+  const handleSeekToTrimPoint = (type: 'start' | 'end') => postToBackend('seek-to-trim-point', { type });
   const handleTogglePreviewLoop = () => postToBackend('toggle-preview-loop', {});
 
   return (
@@ -126,6 +127,25 @@ export const TimeControls = memo(function TimeControls({ startTime, endTime, isP
       >
         {previewLoop ? 'Preview Loop: ON' : 'Preview Loop: OFF'}
       </button>
+      <div className="trim-skip-row">
+        <button
+          type="button"
+          onClick={() => handleSeekToTrimPoint('start')}
+          className="action-btn"
+          title="Move playback to the selected start time"
+        >
+          Skip to Start
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSeekToTrimPoint('end')}
+          disabled={endTime === '-'}
+          className="action-btn"
+          title="Move playback to the selected end time"
+        >
+          Skip to End
+        </button>
+      </div>
     </div>
   );
 });

@@ -1,0 +1,88 @@
+// White on any video in both light and dark mode, so no prefers-color-scheme variant.
+#keybindsBackdrop,
+.keybinds-text {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+#keybindsBackdrop {
+  z-index: 10000;
+  background-color: rgba(70, 70, 70, 0.4);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.keybinds-text {
+  z-index: 10001;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.3;
+  // A thin dark outline. -webkit-text-stroke would eat into the letters.
+  text-shadow: 0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 0 4px rgba(0, 0, 0, 0.6);
+
+  // Auto margins centre the list but keep its top (with the closing hint) visible in short windows.
+  .keybinds-content {
+    margin: auto;
+    padding: 0.5em 1em;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.35em;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0.1em 0 0.8em;
+  }
+
+  dl {
+    margin: 0;
+  }
+
+  .keybinds-row {
+    display: flex;
+    padding: 0.2em 0;
+  }
+
+  dt {
+    width: 4.6em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  dd {
+    margin: 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-height: 380px) {
+  .keybinds-text {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 280px) {
+  .keybinds-text {
+    font-size: 11px;
+    line-height: 1.15;
+
+    dl {
+      -webkit-columns: 2;
+      columns: 2;
+    }
+
+    .keybinds-row {
+      -webkit-column-break-inside: avoid;
+      break-inside: avoid;
+      padding: 0.1em 0;
+    }
+  }
+}

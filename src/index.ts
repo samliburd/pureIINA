@@ -14,11 +14,8 @@ import {
   postToSidebar,
   setSidebarViewSyncBuilder,
 } from "./plugin-ipc-bridge";
-import {
-  closeStandaloneSidebarWindow,
-  openSidebarAndCloseStandaloneWindow,
-  openStandaloneSidebarWindow,
-} from "./standalone-window";
+import { closeStandaloneSidebarWindow } from "./standalone-window";
+import { registerPluginMenuItems } from "./plugin-menu-items";
 import {
   PluginWindowContext,
   broadcastClipboardCommand,
@@ -33,40 +30,9 @@ import { registerSidebarViewHandlers } from "./ipc-sidebar-view-handlers";
 import { registerDiagnosticsHandlers } from "./ipc-diagnostics-handlers";
 import { initializeFFMPEGPathForWindow, registerFFMPEGSetupHandlers } from "./ipc-ffmpeg-setup-handlers";
 
-const { core, event, sidebar, mpv, overlay, menu } = iina;
+const { core, event, sidebar, mpv, overlay } = iina;
 
 const ctx = createPluginWindowContext();
-
-/** Adds the plugin menu items and installs ctx.syncCropMenuItem to keep the crop tick in sync. */
-function registerPluginMenuItems(ctx: PluginWindowContext): void {
-  const { appState, videoProcessor } = ctx;
-
-  menu.addItem(menu.item("Open pureIINA Sidebar", openSidebarAndCloseStandaloneWindow));
-  menu.addItem(menu.item("Open pureIINA Window", openStandaloneSidebarWindow));
-
-  let lastCropMenuSelected = appState.useCrop;
-  const cropMenuItem = menu.item(
-    "Toggle Crop Mode",
-    () => {
-      videoProcessor.toggleCrop();
-      ctx.syncCropMenuItem();
-      broadcastVideoState(ctx);
-      broadcastClipboardCommand(ctx);
-      postSidebarSyncState(ctx);
-    },
-    { selected: appState.useCrop },
-  );
-  menu.addItem(cropMenuItem);
-
-  ctx.syncCropMenuItem = () => {
-    if (ctx.isWindowClosing || lastCropMenuSelected === appState.useCrop) {
-      return;
-    }
-    lastCropMenuSelected = appState.useCrop;
-    cropMenuItem.selected = appState.useCrop;
-    menu.forceUpdate();
-  };
-}
 
 /** Resets trim points, crop mode, loop preview and TLS verification for a newly loaded file. */
 function resetStateForLoadedFile(ctx: PluginWindowContext): void {

@@ -18,7 +18,7 @@ const { sidebar, overlay, standaloneWindow } = iina;
 /** The sidebar page runs in the sidebar tab and, once opened, in the standalone window too. */
 export const SIDEBAR_PAGE_PATH = "dist/ui/sidebar/index.html";
 
-type SidebarMessageHandler = (payload: unknown) => void | Promise<void>;
+type SidebarMessageHandler = (payload: unknown, view: SidebarPageView) => void | Promise<void>;
 
 /** Handlers by channel, kept so the standalone window can be given the same ones when it loads. */
 const sidebarMessageHandlers = new Map<string, SidebarMessageHandler>();
@@ -30,7 +30,7 @@ let buildSyncStateForOtherView: (() => IPCSyncStateMessage) | null = null;
  * message syncs the other view, because each view applies its own edits locally first.
  */
 function handleSidebarPageMessage(view: SidebarPageView, channel: string, payload: unknown): void {
-  void sidebarMessageHandlers.get(channel)?.(payload);
+  void sidebarMessageHandlers.get(channel)?.(payload, view);
   if (channel === "request-sync") {
     const requestingView = view === "sidebar" ? sidebar : standaloneWindow;
     requestingView.postMessage("sidebar-page-view", { view });
@@ -78,7 +78,7 @@ export function postToSidebar<Channel extends keyof BackendToSidebarMessages>(
  */
 export function onSidebarMessage<Channel extends keyof SidebarToBackendMessages>(
   channel: Channel,
-  handler: (payload: SidebarToBackendMessages[Channel]) => void | Promise<void>,
+  handler: (payload: SidebarToBackendMessages[Channel], view: SidebarPageView) => void | Promise<void>,
 ): void {
   sidebarMessageHandlers.set(channel, handler as SidebarMessageHandler);
   sidebar.onMessage(channel, (payload: unknown) => handleSidebarPageMessage("sidebar", channel, payload));

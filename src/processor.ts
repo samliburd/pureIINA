@@ -12,6 +12,9 @@ import { FFMPEGCommandBuilder } from "./command-builder";
 
 const { core, mpv } = iina;
 
+/** Seconds to stay before the end of the file or loop, so a seek doesn't trigger EOF or leave the loop. */
+const TRIM_END_SEEK_MARGIN_SECONDS = 0.05;
+
 /**
  * Coordinates geometry updates and crop/loop controls. Export execution lives in `ffmpeg-export.ts`.
  */
@@ -78,6 +81,26 @@ export class VideoProcessor {
     return timePos;
   }
 
+  /**
+   * Skips playback to the trim start or trim end point, keeping the paused/playing state.
+   * The end point lands just before the end of the file (EOF could close the window or open the
+   * next playlist item) and, while loop preview is on, just before the loop end.
+   */
+  seekToTrimPoint(type: "start" | "end"): void {
+    const pointSec = TimeUtils.isoToSeconds(this.state.timeArr[type === "start" ? 0 : 1]);
+    if (!Number.isFinite(pointSec)) return;
+
+    let targetSec = pointSec;
+    const duration = core.status.duration;
+    if (duration && duration > 0) {
+      targetSec = Math.min(targetSec, duration - TRIM_END_SEEK_MARGIN_SECONDS);
+    }
+    if (type === "end" && this.state.previewLoop) {
+      targetSec = Math.min(targetSec, pointSec - TRIM_END_SEEK_MARGIN_SECONDS);
+    }
+    core.seekTo(Math.max(0, targetSec));
+  }
+
   toggleCrop(): void {
     this.state.useCrop = !this.state.useCrop;
     this.state.showHud = this.state.useCrop;
@@ -131,7 +154,7 @@ export class VideoProcessor {
 
     if (seekIfOutside) {
       const pos = core.status.position || 0;
-      if (pos < startSec || pos >= endSec - 0.05) {
+      if (pos < startSec || pos >= endSec - TRIM_END_SEEK_MARGIN_SECONDS) {
         core.seekTo(startSec);
       }
       if (core.status.paused) {

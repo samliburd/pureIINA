@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { IPCUpdateMessage, IPCCropUpdateMessage } from "../../src/types";
 import { keepIfUnchanged } from "../shared/keep-if-unchanged";
 import { onBackendMessage, postToBackend } from "../shared/webview-ipc";
+import { KeybindsOverlay } from "./keybinds-overlay";
 
 const App: React.FC = () => {
     const [videoFrame, setVideoFrame] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -12,6 +13,8 @@ const App: React.FC = () => {
     const [showHud, setShowHud] = useState<boolean>(false);
     const [previewCrop, setPreviewCrop] = useState<boolean>(false);
     const [cropBox, setCropBox] = useState<{ width: number; height: number; x: number; y: number } | null>(null);
+
+    const [showKeybinds, setShowKeybinds] = useState<boolean>(false);
 
     const dragStartRef = useRef<{ x: number; y: number } | null>(null);
     const [draftBox, setDraftBox] = useState<{ width: number; height: number; x: number; y: number } | null>(null);
@@ -39,6 +42,8 @@ const App: React.FC = () => {
         onBackendMessage("crop-update", (data: IPCCropUpdateMessage) => {
             setCropBox(data.cropBox);
         });
+
+        onBackendMessage("keybinds-overlay-update", (data) => setShowKeybinds(data.visible));
 
         postToBackend("overlay-ready", {});
     }, []);
@@ -179,6 +184,7 @@ const App: React.FC = () => {
             {renderPreviewMasks()}
             <div id="drawSurface" data-clickable="true" style={drawSurfaceStyle} onMouseDown={handleMouseDown}></div>
             <div id="cropBox" style={getBoxStyles()}></div>
+            {showKeybinds ? <KeybindsOverlay /> : null}
         </div>
     );
 };

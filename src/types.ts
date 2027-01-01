@@ -79,8 +79,18 @@ export interface IPCSeekMessage {
     seconds: number;
 }
 
+/** Sidebar -> backend: skip playback to the trim start or trim end point. */
+export interface IPCSeekToTrimPointMessage {
+    type: "start" | "end";
+}
+
 export interface IPCCropUpdateMessage {
     cropBox: Rect | null;
+}
+
+/** Backend -> overlay: show or hide the keyboard shortcuts (keybinds) list. */
+export interface IPCKeybindsOverlayUpdateMessage {
+    visible: boolean;
 }
 
 export interface IPCTimeUpdateMessage {
@@ -294,6 +304,11 @@ export interface IPCSidebarPageViewMessage {
     view: SidebarPageView;
 }
 
+/** Sidebar page -> backend: its webview was shown (sidebar opened on this tab) or hidden. */
+export interface IPCSidebarPageVisibilityMessage {
+    visible: boolean;
+}
+
 /**
  * IPC channel map: messages the sidebar webview sends to the backend (`window.iina.postMessage`
  * in ui/sidebar, `onSidebarMessage` in src). Add a channel here before handling it.
@@ -306,6 +321,7 @@ export interface SidebarToBackendMessages {
     "set-start-time": EmptyIPCMessage;
     "set-end-time": EmptyIPCMessage;
     "toggle-preview-loop": EmptyIPCMessage;
+    "seek-to-trim-point": IPCSeekToTrimPointMessage;
     "toggle-crop": EmptyIPCMessage;
     "toggle-preview-crop": EmptyIPCMessage;
     "reset-crop": EmptyIPCMessage;
@@ -333,6 +349,7 @@ export interface SidebarToBackendMessages {
     "request-diagnostics": EmptyIPCMessage;
     "open-standalone-window": EmptyIPCMessage;
     "open-sidebar": EmptyIPCMessage;
+    "sidebar-page-visibility": IPCSidebarPageVisibilityMessage;
 }
 
 /** IPC channel map: messages the backend sends to the sidebar webview (`postToSidebar`). */
@@ -355,6 +372,7 @@ export interface BackendToSidebarMessages {
 /** IPC channel map: messages the overlay webview sends to the backend (`onOverlayMessage`). */
 export interface OverlayToBackendMessages {
     "overlay-ready": EmptyIPCMessage;
+    "close-keybinds-overlay": EmptyIPCMessage;
     "set-crop-string": IPCSetCropStringMessage;
 }
 
@@ -362,4 +380,5 @@ export interface OverlayToBackendMessages {
 export interface BackendToOverlayMessages {
     "video-update": IPCUpdateMessage;
     "crop-update": IPCCropUpdateMessage;
+    "keybinds-overlay-update": IPCKeybindsOverlayUpdateMessage;
 }

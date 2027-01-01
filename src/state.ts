@@ -38,6 +38,8 @@ export class AppState {
   showHud: boolean = false;
   previewCrop: boolean = false;
   previewLoop: boolean = false;
+  /** Whether the keyboard shortcuts list is shown over the video. */
+  showKeybindsOverlay: boolean = false;
   isHDR: boolean = false;
   cachedVideoAspect: number | null = null;
   videoParamsLoaded: boolean = false;
