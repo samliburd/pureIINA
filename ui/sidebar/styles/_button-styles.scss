@@ -5,6 +5,13 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+// Labels stay on one line. IINA lays the sidebar out while it is still narrow, and WebKit keeps a
+// grid row at the height of a wrapped label after the sidebar widens, until the button is clicked.
+.action-btn,
+.primary-btn {
+  white-space: nowrap;
+}
+
 .action-btn {
   min-height: 30px;
   padding: 5px 10px;
@@ -101,6 +108,8 @@ select:focus-visible {
 
     button {
       flex: 1;
+      padding-left: 6px;
+      padding-right: 6px;
     }
   }
 }
