@@ -7,6 +7,7 @@ import {
 } from "./plugin-preferences";
 import { buildDefaultOutputFilename } from "./output-filename";
 import { TimeUtils } from "./utils";
+import { TrimRange, mergeTrimSegments, sortTrimSegments } from "./trim-segments";
 import { MpvTrackListEntry, SelectedSubtitleTrack, resolveSelectedSubtitleTrack } from "./subtitle-burn";
 import {
   Dimensions,
@@ -16,6 +17,7 @@ import {
   OutputFormat,
   QualityPreset,
   ScalePreset,
+  TrimSegment,
 } from "./types";
 
 const { core, mpv } = iina;
@@ -30,7 +32,11 @@ export class AppState {
   offsetX: number = 0;
   offsetY: number = 0;
   normalizedCoordinates: Rect | null = null;
-  timeArr: string[];
+  /** Trim segments in video order; always at least one. Window-only, never persisted. */
+  segments: TrimSegment[] = [];
+  /** The segment that Set Start, Set End and the skip actions use. */
+  selectedSegmentId: number = 0;
+  private nextSegmentId: number = 1;
   /** Output folder chosen in the sidebar for this window; null uses the preferences. */
   outputDir: string | null = null;
   outputFilename: string = "";
@@ -57,7 +63,7 @@ export class AppState {
   burnSubtitles: boolean = false;
 
   constructor() {
-    this.timeArr = [DEFAULT_START_TIME, this.getFormattedDuration()];
+    this.resetSegments();
 
     const cropModeDefault = readCropModeDefaultPreference();
     this.useCrop = cropModeDefault;
@@ -73,6 +79,48 @@ export class AppState {
     this.gifSpeed = exportSettings.gifSpeed;
     this.gifMaxDimension = exportSettings.gifMaxDimension;
     this.webmTargetSizeKb = exportSettings.webmTargetSizeKb;
+  }
+
+  /** Goes back to one segment covering the whole file. */
+  resetSegments(): void {
+    this.segments = [];
+    this.addSegment(DEFAULT_START_TIME, this.getFormattedDuration());
+  }
+
+  /** Adds a segment and selects it. */
+  addSegment(start: string, end: string): void {
+    const id = this.nextSegmentId++;
+    this.segments = sortTrimSegments([...this.segments, { id, start, end }]);
+    this.selectedSegmentId = id;
+  }
+
+  getSelectedSegment(): TrimSegment {
+    return this.segments.find((segment) => segment.id === this.selectedSegmentId) ?? this.segments[0];
+  }
+
+  /** Changes the selected segment's start or end, keeping the list in video order. */
+  setSelectedSegmentTime(type: "start" | "end", time: string): void {
+    const selectedId = this.getSelectedSegment().id;
+    this.segments = sortTrimSegments(
+      this.segments.map((segment) => (segment.id === selectedId ? { ...segment, [type]: time } : segment)),
+    );
+  }
+
+  /** Removes a segment, selecting its neighbour if it was selected. The last one can't be removed. */
+  removeSegment(id: number): boolean {
+    const index = this.segments.findIndex((segment) => segment.id === id);
+    if (index === -1 || this.segments.length === 1) return false;
+    this.segments = this.segments.filter((segment) => segment.id !== id);
+    if (this.selectedSegmentId === id) {
+      this.selectedSegmentId = this.segments[Math.min(index, this.segments.length - 1)].id;
+    }
+    return true;
+  }
+
+  /** Ranges to export, in order. More than one means FFmpeg joins them. Never empty. */
+  getExportRanges(): TrimRange[] {
+    const ranges = mergeTrimSegments(this.segments);
+    return ranges.length > 0 ? ranges : [this.getSelectedSegment()];
   }
 
   /**
@@ -136,6 +184,17 @@ export class AppState {
     } catch {
       return null;
     }
+  }
+
+  /** Whether the video file itself has audio (not counting separately loaded audio files). */
+  hasEmbeddedAudio(): boolean {
+    try {
+      const tracks = mpv.getNative<MpvTrackListEntry[]>("track-list");
+      if (Array.isArray(tracks)) {
+        return tracks.some((track) => track && track.type === "audio" && !track.external);
+      }
+    } catch {}
+    return (core.audio.tracks?.length ?? 1) > 0;
   }
 
   getExternalAudioStreamUrl(): string | null {

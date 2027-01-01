@@ -6,10 +6,12 @@ interface TimeControlsProps {
   endTime: string;
   isPaused: boolean;
   previewLoop: boolean;
+  /** Which segment Start and End belong to, or null when there is only one. */
+  segmentNumber: number | null;
 }
 
 /** Trim start/end, seek and frame-step buttons, play/pause, the preview loop toggle, and skip to start/end. */
-export const TimeControls = memo(function TimeControls({ startTime, endTime, isPaused, previewLoop }: TimeControlsProps) {
+export const TimeControls = memo(function TimeControls({ startTime, endTime, isPaused, previewLoop, segmentNumber }: TimeControlsProps) {
   const handleSetStart = () => postToBackend('set-start-time', {});
   const handleSetEnd = () => postToBackend('set-end-time', {});
   const handleTogglePause = () => postToBackend('toggle-pause', {});
@@ -18,18 +20,20 @@ export const TimeControls = memo(function TimeControls({ startTime, endTime, isP
   const handleSeekToTrimPoint = (type: 'start' | 'end') => postToBackend('seek-to-trim-point', { type });
   const handleTogglePreviewLoop = () => postToBackend('toggle-preview-loop', {});
 
+  const labelSuffix = segmentNumber === null ? '' : ` ${segmentNumber}`;
+
   return (
     <div className="time-controls">
       <div className="time-bounds">
         <div className="time-bound-card">
-          <span className="time-bound-label">Start</span>
+          <span className="time-bound-label">Start{labelSuffix}</span>
           <span className="time-value">{startTime}</span>
           <button type="button" onClick={handleSetStart} className="action-btn start-end" aria-label="Set start time to current playback position" title="Set start time to current playback position">
             Set Start
           </button>
         </div>
         <div className="time-bound-card">
-          <span className="time-bound-label">End</span>
+          <span className="time-bound-label">End{labelSuffix}</span>
           <span className={`time-value ${endTime === '-' ? 'placeholder' : ''}`}>
             {endTime === '-' ? '--:--:--.---' : endTime}
           </span>
@@ -120,10 +124,10 @@ export const TimeControls = memo(function TimeControls({ startTime, endTime, isP
         type="button"
         onClick={handleTogglePreviewLoop}
         aria-pressed={previewLoop}
-        disabled={endTime === '-' || startTime === endTime}
+        disabled={endTime === '-' || (segmentNumber === null && startTime === endTime)}
         className={`preview-loop-btn ${previewLoop ? 'primary-btn' : 'action-btn'}`}
         aria-label={previewLoop ? 'Disable preview loop' : 'Enable preview loop'}
-        title="Loop playback between the selected start and end times"
+        title={segmentNumber === null ? 'Loop playback between the selected start and end times' : 'Play every segment in a loop'}
       >
         {previewLoop ? 'Preview Loop: ON' : 'Preview Loop: OFF'}
       </button>

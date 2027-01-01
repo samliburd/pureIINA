@@ -4,14 +4,13 @@
  * behaviour lives in the modules imported below.
  */
 import { TimeUtils } from "./utils";
-import { DEFAULT_START_TIME } from "./constants";
+import { trimRangeSeconds } from "./trim-segments";
 import { readCropModeDefaultPreference } from "./plugin-preferences";
 import { invalidateVideoTrackInfoCache } from "./video-info";
 import { isLocalNetworkUrl } from "./local-network-url";
 import {
   SIDEBAR_PAGE_PATH,
   onSidebarMessage,
-  postToSidebar,
   setSidebarViewSyncBuilder,
 } from "./plugin-ipc-bridge";
 import { closeStandaloneSidebarWindow } from "./standalone-window";
@@ -19,6 +18,7 @@ import { registerPluginMenuItems } from "./plugin-menu-items";
 import {
   PluginWindowContext,
   broadcastClipboardCommand,
+  broadcastSegments,
   broadcastVideoState,
   buildSidebarSyncState,
   createPluginWindowContext,
@@ -40,9 +40,7 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   appState.invalidateMediaCache();
   invalidateVideoTrackInfoCache();
 
-  const duration = appState.getFormattedDuration();
-  appState.timeArr[0] = DEFAULT_START_TIME;
-  appState.timeArr[1] = duration;
+  appState.resetSegments();
   // LAN servers (e.g. Plex) usually have certificates FFmpeg can't verify by IP address.
   appState.tlsVerify = !isLocalNetworkUrl(appState.getResolvedStreamInput());
   appState.previewCrop = false;
@@ -53,8 +51,7 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
   appState.showHud = cropModeDefault;
   ctx.syncCropMenuItem();
 
-  postToSidebar("time-update", { type: "start", time: appState.timeArr[0] });
-  postToSidebar("time-update", { type: "end", time: duration });
+  broadcastSegments(ctx);
   broadcastVideoState(ctx);
   postSidebarSyncState(ctx);
   broadcastClipboardCommand(ctx);
@@ -64,10 +61,9 @@ function resetStateForLoadedFile(ctx: PluginWindowContext): void {
 function restartLoopPreviewAtEof(ctx: PluginWindowContext): void {
   const { appState } = ctx;
   if (mpv.getFlag("eof-reached") && appState.previewLoop) {
-    const startSec = TimeUtils.isoToSeconds(appState.timeArr[0]);
-    const endSec = TimeUtils.isoToSeconds(appState.timeArr[1]);
-    if (endSec > startSec) {
-      core.seekTo(startSec);
+    const [firstRange] = appState.getExportRanges();
+    if (trimRangeSeconds(firstRange) > 0) {
+      core.seekTo(TimeUtils.isoToSeconds(firstRange.start));
       core.resume();
     }
   }

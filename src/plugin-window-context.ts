@@ -95,6 +95,12 @@ export function broadcastVideoState(ctx: PluginWindowContext): void {
   broadcastCropState(ctx);
 }
 
+/** Sends the trim segments and which one is selected to the sidebar. */
+export function broadcastSegments(ctx: PluginWindowContext): void {
+  const { segments, selectedSegmentId } = ctx.appState;
+  postToSidebar("segments-update", { segments, selectedSegmentId });
+}
+
 /** Rebuilds the copy-paste FFmpeg command and sends it to the sidebar. */
 export function broadcastClipboardCommand(ctx: PluginWindowContext): void {
   const input = ctx.appState.getResolvedStreamInput();
@@ -106,8 +112,10 @@ export function broadcastClipboardCommand(ctx: PluginWindowContext): void {
 export function buildSidebarSyncState(ctx: PluginWindowContext): IPCSyncStateMessage {
   const { appState } = ctx;
   return {
-    startTime: appState.timeArr[0],
-    endTime: appState.timeArr[1],
+    startTime: appState.getSelectedSegment().start,
+    endTime: appState.getSelectedSegment().end,
+    segments: appState.segments,
+    selectedSegmentId: appState.selectedSegmentId,
     filename: appState.outputFilename,
     useCrop: appState.useCrop,
     cropString: appState.normalizedCoordinates ? formatCropString(appState.normalizedCoordinates) : "",

@@ -9,15 +9,16 @@ import type {
   IPCFFMPEGProgressMessage,
   IPCFFMPEGResultMessage,
   IPCFFMPEGTestResultMessage,
+  IPCSegmentsUpdateMessage,
   IPCSidebarPageViewMessage,
   IPCSyncStateMessage,
-  IPCTimeUpdateMessage,
   IPCUpdateMessage,
   OutputFormat,
   QualityPreset,
   ScalePreset,
   SidebarPageView,
   SubtitleBurnTrackSummary,
+  TrimSegment,
   VideoCodec,
 } from '../../../src/types';
 import { keepIfUnchanged } from '../../shared/keep-if-unchanged';
@@ -54,6 +55,10 @@ export interface SidebarState {
   /** Whether this page is the sidebar or the standalone window; null until the backend says. */
   view: SidebarPageView | null;
   // Trim and playback
+  /** Trim segments in video order; empty until the first sync-state. */
+  segments: TrimSegment[];
+  selectedSegmentId: number;
+  /** Start and end of the selected segment. */
   startTime: string;
   endTime: string;
   isPaused: boolean;
@@ -112,6 +117,8 @@ export interface SidebarState {
 /** The sidebar before the backend's first sync-state arrives. */
 export const INITIAL_SIDEBAR_STATE: SidebarState = {
   view: null,
+  segments: [],
+  selectedSegmentId: 0,
   startTime: '00:00:00.000',
   endTime: '-',
   isPaused: true,
@@ -164,7 +171,7 @@ export const INITIAL_SIDEBAR_STATE: SidebarState = {
 export type SidebarAction =
   | { type: 'sidebar-page-view'; data: IPCSidebarPageViewMessage }
   | { type: 'sync-state'; data: IPCSyncStateMessage }
-  | { type: 'time-update'; data: IPCTimeUpdateMessage }
+  | { type: 'segments-update'; data: IPCSegmentsUpdateMessage }
   | { type: 'video-update'; data: IPCUpdateMessage }
   | { type: 'crop-update'; data: IPCCropUpdateMessage }
   | { type: 'ffmpeg-path-update'; data: IPCFFMPEGPathUpdateMessage }
@@ -184,8 +191,20 @@ function applyChanges(state: SidebarState, changes: Partial<SidebarState>): Side
   return keys.some((key) => state[key] !== changes[key]) ? { ...state, ...changes } : state;
 }
 
+/** Keeps the current list when nothing in it changed, so repeated syncs don't re-render it. */
+function segmentChanges(state: SidebarState, data: IPCSegmentsUpdateMessage): Partial<SidebarState> {
+  const isUnchanged =
+    state.segments.length === data.segments.length &&
+    state.segments.every((segment, index) => keepIfUnchanged(segment, data.segments[index]) === segment);
+  return {
+    segments: isUnchanged ? state.segments : data.segments,
+    selectedSegmentId: data.selectedSegmentId,
+  };
+}
+
 function syncStateChanges(state: SidebarState, data: IPCSyncStateMessage): Partial<SidebarState> {
   const changes: Partial<SidebarState> = {
+    ...segmentChanges(state, data),
     startTime: data.startTime,
     endTime: data.endTime,
     filename: data.filename,
@@ -259,10 +278,14 @@ export function sidebarReducer(state: SidebarState, action: SidebarAction): Side
       return applyChanges(state, { view: action.data.view });
     case 'sync-state':
       return applyChanges(state, syncStateChanges(state, action.data));
-    case 'time-update':
-      if (action.data.type === 'start') return applyChanges(state, { startTime: action.data.time });
-      if (action.data.type === 'end') return applyChanges(state, { endTime: action.data.time });
-      return state;
+    case 'segments-update': {
+      const changes = segmentChanges(state, action.data);
+      const selected = action.data.segments.find(({ id }) => id === action.data.selectedSegmentId);
+      return applyChanges(
+        state,
+        selected ? { ...changes, startTime: selected.start, endTime: selected.end } : changes,
+      );
+    }
     case 'video-update':
       return applyChanges(state, videoUpdateChanges(state, action.data));
     case 'crop-update': {

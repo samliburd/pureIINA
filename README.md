@@ -112,6 +112,14 @@ This compiles:
    - Selecting **GIF** reveals **Framerate (FPS)**, **Speed**, and **Max Dimension** controls and uses two-step palette generation (`palettegen`/`paletteuse`) with Lanczos scaling.
    - Selecting **WebM** configures a 2-pass `libvpx-vp9` + `libopus` (`64k`) export with a configurable **Target Size** (`KB` / `MB`).
 
+#### Keeping Several Segments
+
+1. Set the start and end of the first part, then move to where the next part starts and click **Add Segment**.
+2. Adjust it with **Set Start** and **Set End**. They always change the selected segment.
+3. Click a segment in the list to select it and go to its start. `⌘`-click or `⇧`-click goes to its end. Click **×** to remove it.
+
+**Preview Loop** plays every segment in turn, and the export joins them into one file in video order. Segments that overlap play once. Joining re-encodes, so the **Copy** codecs aren't available with more than one segment.
+
 ### Workflow 2: Visual Framing with Live Crop Mode
 
 1. Click **Crop Mode: OFF** in the sidebar (or choose **Plugins > pureIINA > Toggle Crop Mode** from IINA's menu bar) to toggle it **ON**.

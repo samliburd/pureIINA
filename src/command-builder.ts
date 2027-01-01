@@ -10,6 +10,7 @@ import {
 } from "./constants";
 import { TimeUtils } from "./utils";
 import { AppState } from "./state";
+import { TrimRange, totalTrimSeconds } from "./trim-segments";
 import { formatFFMPEGShellCommand, quoteShellArgument } from "./shell-command-format";
 import { buildSubtitleBurnFilters } from "./subtitle-burn";
 
@@ -70,27 +71,23 @@ export class FFMPEGCommandBuilder {
     return !this.state.tlsVerify && /^https:\/\//i.test(inputUrl) ? ["-tls_verify", "0"] : [];
   }
 
-  private _resolveInputs(filename: string, includeExternalAudio: boolean): {
-    tlsArgs: string[];
-    seekArgs: string[];
-    extAudioUrl: string | null;
-    hasExternalAudio: boolean;
-    audioTlsArgs: string[];
-  } {
-    const tlsArgs = this._buildTlsArgs(filename);
-    const seekArgs = ["-ss", this.state.timeArr[0], "-to", this.state.timeArr[1]];
+  /** The separate audio input to pair with `filename` (online video with its own audio stream), if any. */
+  private _getExternalAudioInput(filename: string): string | null {
+    const extAudioUrl = this.state.getExternalAudioStreamUrl();
+    return extAudioUrl && extAudioUrl !== filename ? extAudioUrl : null;
+  }
 
-    const extAudioUrl = includeExternalAudio ? this.state.getExternalAudioStreamUrl() : null;
-    const hasExternalAudio = Boolean(extAudioUrl && extAudioUrl !== filename);
-    const audioTlsArgs = hasExternalAudio ? this._buildTlsArgs(extAudioUrl!) : [];
+  /** Whether the export joins several segments, which needs filters and so re-encoding. */
+  private _joinsSegments(): boolean {
+    return this.state.getExportRanges().length > 1;
+  }
 
-    return {
-      tlsArgs,
-      seekArgs,
-      extAudioUrl,
-      hasExternalAudio,
-      audioTlsArgs,
-    };
+  /** One trimmed input: seek options, then `-i`. */
+  private _buildTrimmedInputLines(input: string, range: TrimRange): FFMPEGArgLines {
+    return [
+      [...this._buildTlsArgs(input), "-ss", range.start, "-to", range.end],
+      ["-i", input],
+    ];
   }
 
   /**
@@ -109,12 +106,8 @@ export class FFMPEGCommandBuilder {
     return outputName.startsWith("/") ? outputName : `${resolvedOutputDir}/${outputName}`;
   }
 
-  private _buildFilterString(isCopy: boolean): string {
-    const isGif = this.state.outputFormat === "gif";
-    const isWebm = this.state.outputFormat === "webm";
-    // Video filters cannot be combined with stream copy (-c:v copy)
-    if (isCopy && !isGif && !isWebm) return "";
-
+  /** Filters for one trimmed range: crop, tonemapping and subtitles (which need its start time). */
+  private _buildRangeFilters(range: TrimRange): string[] {
     const filters: string[] = [];
     if (this.state.useCrop && this.state.normalizedCoordinates) {
       filters.push(
@@ -134,12 +127,17 @@ export class FFMPEGCommandBuilder {
       const subtitleTrack = this.state.getSelectedSubtitleTrack();
       if (subtitleTrack && !subtitleTrack.blockedReason) {
         filters.push(
-          ...buildSubtitleBurnFilters(subtitleTrack, TimeUtils.isoToSeconds(this.state.timeArr[0])),
+          ...buildSubtitleBurnFilters(subtitleTrack, TimeUtils.isoToSeconds(range.start)),
         );
       }
     }
+    return filters;
+  }
 
-    if (isGif) {
+  /** Filters for the whole output, after any joining: GIF speed, rate and palette, or scaling. */
+  private _buildOutputFilters(): string[] {
+    const filters: string[] = [];
+    if (this.state.outputFormat === "gif") {
       if (this.state.gifSpeed !== 1) {
         filters.push(`setpts=PTS/${this.state.gifSpeed}`);
       }
@@ -159,8 +157,7 @@ export class FFMPEGCommandBuilder {
         filters.push(scaleFilter);
       }
     }
-
-    return filters.join(",");
+    return filters;
   }
 
   private _getEncodingArgGroups(): { codecArgs: string[]; miscArgs: string[] } {
@@ -222,43 +219,72 @@ export class FFMPEGCommandBuilder {
   }
 
   /**
-   * Builds the input lines (trim seek + `-i`) for the main input and, when present,
-   * the selected external audio track, plus the `-map` arguments that pair them.
+   * Builds the inputs and video filters, plus the `-map` arguments for the encoded streams.
+   * One range uses `-vf`; several are joined in a `-filter_complex`.
    */
-  private _buildInputArgLines(
+  private _buildInputAndFilterLines(
     filename: string,
-    includeExternalAudio: boolean,
-  ): { inputLines: FFMPEGArgLines; mapArgs: string[] } {
-    const { tlsArgs, seekArgs, extAudioUrl, hasExternalAudio, audioTlsArgs } =
-      this._resolveInputs(filename, includeExternalAudio);
-
-    const inputLines: FFMPEGArgLines = [
-      [...tlsArgs, ...seekArgs],
-      ["-i", filename],
-    ];
-    if (hasExternalAudio && extAudioUrl) {
-      inputLines.push([...audioTlsArgs, ...seekArgs], ["-i", extAudioUrl]);
+    options: { keepAudio: boolean; isCopy: boolean },
+  ): { lines: FFMPEGArgLines; mapArgs: string[] } {
+    const ranges = this.state.getExportRanges();
+    const extAudioUrl = options.keepAudio ? this._getExternalAudioInput(filename) : null;
+    if (ranges.length > 1) {
+      return this._buildJoinedSegmentLines(filename, extAudioUrl, ranges, options.keepAudio);
     }
 
-    return {
-      inputLines,
-      mapArgs: hasExternalAudio ? ["-map", "0:v:0", "-map", "1:a:0"] : [],
-    };
+    const [range] = ranges;
+    const lines = this._buildTrimmedInputLines(filename, range);
+    if (extAudioUrl) lines.push(...this._buildTrimmedInputLines(extAudioUrl, range));
+    // Video filters cannot be combined with stream copy (-c:v copy)
+    const filters = options.isCopy ? [] : [...this._buildRangeFilters(range), ...this._buildOutputFilters()];
+    if (filters.length > 0) lines.push(["-vf", filters.join(",")]);
+    return { lines, mapArgs: extAudioUrl ? ["-map", "0:v:0", "-map", "1:a:0"] : [] };
   }
 
-  private _buildVideoFilterLines(isCopy: boolean): FFMPEGArgLines {
-    const filterString = this._buildFilterString(isCopy);
-    return filterString ? [["-vf", filterString]] : [];
+  /**
+   * Joins several ranges: one trimmed input per range (so FFmpeg only decodes what is kept), each
+   * filtered on its own, then `concat`, then the output filters.
+   */
+  private _buildJoinedSegmentLines(
+    filename: string,
+    extAudioUrl: string | null,
+    ranges: TrimRange[],
+    keepAudio: boolean,
+  ): { lines: FFMPEGArgLines; mapArgs: string[] } {
+    const withAudio = keepAudio && (extAudioUrl !== null || this.state.hasEmbeddedAudio());
+    const lines = ranges.flatMap((range) => this._buildTrimmedInputLines(filename, range));
+    if (extAudioUrl) lines.push(...ranges.flatMap((range) => this._buildTrimmedInputLines(extAudioUrl, range)));
+
+    const chains: string[] = [];
+    const concatInputs = ranges.map((range, index) => {
+      const filters = this._buildRangeFilters(range);
+      if (filters.length > 0) chains.push(`[${index}:v:0]${filters.join(",")}[v${index}]`);
+      const videoLabel = filters.length > 0 ? `[v${index}]` : `[${index}:v:0]`;
+      const audioInputIndex = extAudioUrl ? ranges.length + index : index;
+      return withAudio ? `${videoLabel}[${audioInputIndex}:a:0]` : videoLabel;
+    });
+
+    const outputFilters = this._buildOutputFilters();
+    const joinedLabel = outputFilters.length > 0 ? "[joined]" : "[vout]";
+    chains.push(
+      `${concatInputs.join("")}concat=n=${ranges.length}:v=1:a=${withAudio ? 1 : 0}${joinedLabel}${withAudio ? "[aout]" : ""}`,
+    );
+    if (outputFilters.length > 0) chains.push(`${joinedLabel}${outputFilters.join(",")}[vout]`);
+
+    lines.push(["-filter_complex", chains.join(";")]);
+    return { lines, mapArgs: ["-map", "[vout]", ...(withAudio ? ["-map", "[aout]"] : [])] };
   }
 
   private _buildSinglePassArgLines(filename: string, finalOutputPath: string): FFMPEGArgLines {
-    const { inputLines, mapArgs } = this._buildInputArgLines(filename, true);
-    const isCopy = Boolean(this._getCodecConfig().isCopy);
+    const isGif = this.state.outputFormat === "gif";
+    const { lines, mapArgs } = this._buildInputAndFilterLines(filename, {
+      keepAudio: !isGif && this.state.audioCodec !== "none",
+      isCopy: !isGif && Boolean(this._getCodecConfig().isCopy),
+    });
     const { codecArgs, miscArgs } = this._getEncodingArgGroups();
 
     return [
-      ...inputLines,
-      ...this._buildVideoFilterLines(isCopy),
+      ...lines,
       [...mapArgs, ...codecArgs],
       miscArgs,
       [finalOutputPath],
@@ -272,7 +298,6 @@ export class FFMPEGCommandBuilder {
     videoBitrateKbps: number,
     keepAudio: boolean,
   ): { pass1Lines: FFMPEGArgLines; pass2Lines: FFMPEGArgLines } {
-    const vfLines = this._buildVideoFilterLines(false);
     const vp9Base = [
       "-c:v",
       "libvpx-vp9",
@@ -285,20 +310,18 @@ export class FFMPEGCommandBuilder {
     ];
 
     // Pass 1 only analyses video, so it never reads the external audio input.
-    const pass1Inputs = this._buildInputArgLines(filename, false).inputLines;
+    const pass1 = this._buildInputAndFilterLines(filename, { keepAudio: false, isCopy: false });
     const pass1Lines: FFMPEGArgLines = [
-      ...pass1Inputs,
-      ...vfLines,
-      [...vp9Base, "-pass:v", "1", "-passlogfile", passlogPrefix, "-an", "-f", "null", "/dev/null"],
+      ...pass1.lines,
+      [...pass1.mapArgs, ...vp9Base, "-pass:v", "1", "-passlogfile", passlogPrefix, "-an", "-f", "null", "/dev/null"],
     ];
 
-    const { inputLines, mapArgs } = this._buildInputArgLines(filename, keepAudio);
+    const { lines, mapArgs } = this._buildInputAndFilterLines(filename, { keepAudio, isCopy: false });
     const audioArgs = keepAudio
       ? ["-c:a", "libopus", "-b:a", `${WEBM_AUDIO_BITRATE_KBPS}k`]
       : ["-an"];
     const pass2Lines: FFMPEGArgLines = [
-      ...inputLines,
-      ...vfLines,
+      ...lines,
       [...mapArgs, ...vp9Base, "-pass:v", "2", "-passlogfile", passlogPrefix, ...audioArgs],
       ["-map_metadata", "-1", "-map_chapters", "-1"],
       [finalOutputPath],
@@ -319,8 +342,13 @@ export class FFMPEGCommandBuilder {
     const errors: string[] = [];
     const isCopy = Boolean(this._getCodecConfig().isCopy);
 
-    if (!this.state.timeArr[0] || !this.state.timeArr[1]) {
+    if (this.state.segments.some((segment) => !segment.start || !segment.end)) {
       errors.push("Start and end times must be set");
+    }
+
+    const usesChosenCodecs = this.state.outputFormat !== "gif" && this.state.outputFormat !== "webm";
+    if (usesChosenCodecs && (isCopy || this.state.audioCodec === "copy") && this._joinsSegments()) {
+      errors.push("Joining segments needs re-encoding; choose video and audio codecs other than Copy");
     }
 
     if (this.state.useCrop && !isCopy && !this.state.normalizedCoordinates) {
@@ -432,9 +460,7 @@ export class FFMPEGCommandBuilder {
     const echoOutput = ` && echo ${quoteShellArgument(finalOutputPath)}`;
 
     if (this.state.outputFormat === "webm") {
-      const startSec = TimeUtils.isoToSeconds(this.state.timeArr[0]);
-      const endSec = TimeUtils.isoToSeconds(this.state.timeArr[1]);
-      const durationSec = Math.max(endSec - startSec, 1);
+      const durationSec = Math.max(totalTrimSeconds(this.state.getExportRanges()), 1);
       const { videoBitrateKbps, keepAudio } = this.computeWebmBitrate(durationSec);
       const { pass1Lines, pass2Lines } = this._buildWebmTwoPassArgLines(
         filename,

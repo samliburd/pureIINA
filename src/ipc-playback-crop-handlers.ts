@@ -1,12 +1,13 @@
-import { onOverlayMessage, onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
+import { onOverlayMessage, onSidebarMessage } from "./plugin-ipc-bridge";
 import {
   PluginWindowContext,
   broadcastClipboardCommand,
   broadcastCropState,
+  broadcastSegments,
   broadcastVideoState,
   setKeybindsOverlayVisible,
 } from "./plugin-window-context";
-import { IPCSetCropStringMessage, IPCTimeUpdateMessage } from "./types";
+import { IPCSetCropStringMessage } from "./types";
 
 const { core, mpv } = iina;
 
@@ -18,26 +19,29 @@ function handleSetCropString(ctx: PluginWindowContext, data: IPCSetCropStringMes
   }
 }
 
-/** Marks the trim start (index 0) or end (index 1) at the current playback position. */
-export function handleSetTrimPoint(ctx: PluginWindowContext, type: IPCTimeUpdateMessage["type"]): void {
-  const { appState, videoProcessor } = ctx;
-  const time = videoProcessor.setTimePosition(type === "start" ? 0 : 1);
-  core.osd(type === "start" ? `Start time: ${time}` : `End time: ${time}`);
-  postToSidebar("time-update", { type, time });
-  if (appState.previewLoop) {
-    videoProcessor.applyPreviewLoop(false);
+/** Sends changed trim segments to the sidebar, the loop preview and the copy-paste command. */
+function applySegmentChange(ctx: PluginWindowContext): void {
+  broadcastSegments(ctx);
+  if (ctx.appState.previewLoop) {
+    ctx.videoProcessor.applyPreviewLoop(false);
     broadcastVideoState(ctx);
   }
   broadcastClipboardCommand(ctx);
 }
 
+/** Sets the selected segment's start or end at the current playback position. */
+export function handleSetTrimPoint(ctx: PluginWindowContext, type: "start" | "end"): void {
+  const time = ctx.videoProcessor.setSelectedSegmentTimeToPlayhead(type);
+  core.osd(type === "start" ? `Start time: ${time}` : `End time: ${time}`);
+  applySegmentChange(ctx);
+}
+
 /**
  * Registers sidebar handlers for playback control (pause, seek, frame step), trim points
- * (set and skip to),
- * loop preview and crop mode.
+ * (set and skip to), trim segments, loop preview and crop mode.
  */
 export function registerPlaybackAndCropHandlers(ctx: PluginWindowContext): void {
-  const { videoProcessor } = ctx;
+  const { appState, videoProcessor } = ctx;
 
   onSidebarMessage("toggle-pause", () => {
     if (core.status.paused) {
@@ -73,6 +77,22 @@ export function registerPlaybackAndCropHandlers(ctx: PluginWindowContext): void 
     if (data?.type === "start" || data?.type === "end") {
       videoProcessor.seekToTrimPoint(data.type);
     }
+  });
+
+  onSidebarMessage("add-segment", () => {
+    if (videoProcessor.addSegmentAtPlayhead()) applySegmentChange(ctx);
+  });
+
+  onSidebarMessage("select-segment", (data) => {
+    if (data?.seekTo !== "start" && data?.seekTo !== "end") return;
+    if (!appState.segments.some((segment) => segment.id === data.id)) return;
+    appState.selectedSegmentId = data.id;
+    broadcastSegments(ctx);
+    videoProcessor.seekToTrimPoint(data.seekTo);
+  });
+
+  onSidebarMessage("remove-segment", (data) => {
+    if (appState.removeSegment(data?.id)) applySegmentChange(ctx);
   });
 
   onSidebarMessage("toggle-crop", () => {

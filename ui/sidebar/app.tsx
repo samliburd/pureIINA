@@ -9,6 +9,7 @@ import { FFmpegSetupCard } from './ffmpeg/ffmpeg-setup-card';
 import { OutputSettings } from './output/output-settings';
 import { ResultMessage } from './export/result-message';
 import { INITIAL_SIDEBAR_STATE, sidebarReducer } from './state/sidebar-state';
+import { SegmentList } from './trim/segment-list';
 import { TimeControls } from './trim/time-controls';
 import { ViewSwitch } from './view/view-switch';
 import { useBackendSync } from './state/use-backend-sync';
@@ -47,6 +48,21 @@ const App = () => {
         endTime={state.endTime}
         isPaused={state.isPaused}
         previewLoop={state.previewLoop}
+        segmentNumber={
+          state.segments.length > 1
+            ? state.segments.findIndex(({ id }) => id === state.selectedSegmentId) + 1
+            : null
+        }
+      />
+
+      <SegmentList
+        segments={state.segments}
+        selectedSegmentId={state.selectedSegmentId}
+        usesStreamCopy={
+          state.outputFormat !== 'gif' &&
+          state.outputFormat !== 'webm' &&
+          (state.codec === 'copy' || state.audioCodec === 'copy')
+        }
       />
 
       <OutputSettings
@@ -110,8 +126,7 @@ const App = () => {
         videoFrame={state.videoFrame}
         videoScale={state.videoScale}
         videoOffset={state.videoOffset}
-        startTime={state.startTime}
-        endTime={state.endTime}
+        segments={state.segments}
         useCrop={state.useCrop}
         cropString={state.cropString}
         burnSubtitles={state.burnSubtitles}

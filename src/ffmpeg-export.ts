@@ -1,4 +1,4 @@
-import { TimeUtils } from "./utils";
+import { totalTrimSeconds, trimRangeSeconds } from "./trim-segments";
 import { callFFMPEG } from "./ffmpeg-runner";
 import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { postToSidebar } from "./plugin-ipc-bridge";
@@ -31,16 +31,17 @@ export async function runFFMPEGExport(
   logToConsoleAndOSD(`Processing ${inputFilename} -> ${outputFilename}`);
 
   try {
-    const startSec = TimeUtils.isoToSeconds(state.timeArr[0]);
-    const endSec = TimeUtils.isoToSeconds(state.timeArr[1]);
+    const clipSec = totalTrimSeconds(state.getExportRanges());
     const speedFactor = state.outputFormat === "gif" ? state.gifSpeed : 1;
-    const durationUs = ((endSec - startSec) / speedFactor) * 1_000_000;
+    const durationUs = (clipSec / speedFactor) * 1_000_000;
 
-    if (durationUs <= 0) {
-      const message =
-        startSec > endSec
-          ? "Error: Start time must be before end time."
-          : "Error: Start and end times are the same.";
+    const invalidIndex = state.segments.findIndex((segment) => trimRangeSeconds(segment) <= 0);
+    if (invalidIndex !== -1) {
+      const problem =
+        trimRangeSeconds(state.segments[invalidIndex]) < 0
+          ? "Start time must be before end time."
+          : "Start and end times are the same.";
+      const message = `Error: ${state.segments.length > 1 ? `Segment ${invalidIndex + 1}: ` : ""}${problem}`;
       core.osd(message);
       postToSidebar("ffmpeg-result", { message, error: true });
       return;
@@ -51,7 +52,7 @@ export async function runFFMPEGExport(
       filename,
       outputFilename,
       passlogPrefix,
-      endSec - startSec,
+      clipSec,
     );
 
     if (plan.mode === "error") {

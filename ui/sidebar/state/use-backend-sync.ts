@@ -10,7 +10,7 @@ import type { SidebarDispatch } from './sidebar-state';
 export function useBackendSync(dispatch: SidebarDispatch): void {
   useEffect(() => {
     onBackendMessage('sidebar-page-view', (data) => dispatch({ type: 'sidebar-page-view', data }));
-    onBackendMessage('time-update', (data) => dispatch({ type: 'time-update', data }));
+    onBackendMessage('segments-update', (data) => dispatch({ type: 'segments-update', data }));
     onBackendMessage('sync-state', (data) => dispatch({ type: 'sync-state', data }));
     onBackendMessage('ffmpeg-path-update', (data) => dispatch({ type: 'ffmpeg-path-update', data }));
     onBackendMessage('crop-update', (data) => dispatch({ type: 'crop-update', data }));

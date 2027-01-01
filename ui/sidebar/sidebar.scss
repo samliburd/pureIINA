@@ -3,6 +3,7 @@
 @use "styles/base-reset";
 @use "styles/container-layout";
 @use "ffmpeg/ffmpeg-setup";
+@use "trim/segment-list";
 @use "trim/time-controls";
 @use "styles/button-styles";
 @use "styles/form-fields";

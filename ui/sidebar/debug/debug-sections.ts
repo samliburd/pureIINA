@@ -1,4 +1,5 @@
-import type { DiagnosticsSnapshot, SubtitleBurnTrackSummary } from '../../../src/types';
+import { mergeTrimSegments, totalTrimSeconds } from '../../../src/trim-segments';
+import type { DiagnosticsSnapshot, SubtitleBurnTrackSummary, TrimSegment } from '../../../src/types';
 
 /** One label/value line in a Debug panel section. A null value renders as an em dash. */
 export interface DebugRow {
@@ -18,8 +19,7 @@ export interface DebugPanelProps {
   videoFrame: { x: number; y: number; width: number; height: number } | null;
   videoScale: number;
   videoOffset: { x: number; y: number };
-  startTime: string;
-  endTime: string;
+  segments: TrimSegment[];
   useCrop: boolean;
   cropString: string;
   burnSubtitles: boolean;
@@ -58,11 +58,12 @@ function formatBitrate(bitsPerSecond: number | undefined): string | null {
   return bitsPerSecond >= 1e6 ? `${(bitsPerSecond / 1e6).toFixed(1)} Mbps` : `${Math.round(bitsPerSecond / 1000)} kbps`;
 }
 
-/** Parses the sidebar's "HH:MM:SS.mmm" trim times; null when unset or malformed. */
-function parseTrimTime(value: string): number | null {
-  const match = /^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(value);
-  if (!match) return null;
-  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+/** The ranges that will be exported, e.g. "00:00:01.000 to 00:00:03.000 (2 s)"; null when none is valid. */
+function describeClip(segments: TrimSegment[]): string | null {
+  const ranges = mergeTrimSegments(segments);
+  if (!ranges.length) return null;
+  const list = ranges.map((range) => `${range.start} to ${range.end}`).join('\n');
+  return `${list}${ranges.length > 1 ? '\nTotal' : ''} (${formatSeconds(totalTrimSeconds(ranges))})`;
 }
 
 function joinDefined(parts: Array<string | number | null | undefined>, separator: string): string | null {
@@ -78,10 +79,6 @@ const FFMPEG_PATH_SOURCE_LABELS: Record<DiagnosticsSnapshot['exportTarget']['ffm
 
 /** Builds every Debug panel section from the backend snapshot plus live sidebar state. */
 export function buildDebugSections(props: DebugPanelProps, diagnostics: DiagnosticsSnapshot | null): DebugSection[] {
-  const start = parseTrimTime(props.startTime);
-  const end = parseTrimTime(props.endTime);
-  const clipLength = start !== null && end !== null && end > start ? formatSeconds(end - start) : null;
-
   const sections: DebugSection[] = [];
 
   if (diagnostics) {
@@ -100,7 +97,7 @@ export function buildDebugSections(props: DebugPanelProps, diagnostics: Diagnost
             : FFMPEG_PATH_SOURCE_LABELS.none,
           isPath: true,
         },
-        { label: 'Clip', value: clipLength ? `${props.startTime} to ${props.endTime} (${clipLength})` : null },
+        { label: 'Clip', value: describeClip(props.segments) },
         { label: 'Crop', value: props.useCrop ? props.cropString || 'On, no area selected' : 'Off' },
         {
           label: 'Subtitles',

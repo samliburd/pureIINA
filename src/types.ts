@@ -93,12 +93,31 @@ export interface IPCKeybindsOverlayUpdateMessage {
     visible: boolean;
 }
 
-export interface IPCTimeUpdateMessage {
-    type: "start" | "end";
-    time: string;
+/** One start/end range (HH:MM:SS.mmm) the user keeps. The id stays the same while times change. */
+export interface TrimSegment {
+    id: number;
+    start: string;
+    end: string;
 }
 
-export interface IPCSyncStateMessage {
+/** Backend -> sidebar: every trim segment in video order, and the one being edited. */
+export interface IPCSegmentsUpdateMessage {
+    segments: TrimSegment[];
+    selectedSegmentId: number;
+}
+
+/** Sidebar -> backend: edit this segment and move playback to its start or end. */
+export interface IPCSelectSegmentMessage {
+    id: number;
+    seekTo: "start" | "end";
+}
+
+export interface IPCRemoveSegmentMessage {
+    id: number;
+}
+
+export interface IPCSyncStateMessage extends IPCSegmentsUpdateMessage {
+    /** Start and end of the selected segment. */
     startTime: string;
     endTime: string;
     filename: string;
@@ -322,6 +341,9 @@ export interface SidebarToBackendMessages {
     "set-end-time": EmptyIPCMessage;
     "toggle-preview-loop": EmptyIPCMessage;
     "seek-to-trim-point": IPCSeekToTrimPointMessage;
+    "add-segment": EmptyIPCMessage;
+    "select-segment": IPCSelectSegmentMessage;
+    "remove-segment": IPCRemoveSegmentMessage;
     "toggle-crop": EmptyIPCMessage;
     "toggle-preview-crop": EmptyIPCMessage;
     "reset-crop": EmptyIPCMessage;
@@ -356,7 +378,7 @@ export interface SidebarToBackendMessages {
 export interface BackendToSidebarMessages {
     "video-update": IPCUpdateMessage;
     "crop-update": IPCCropUpdateMessage;
-    "time-update": IPCTimeUpdateMessage;
+    "segments-update": IPCSegmentsUpdateMessage;
     "sync-state": IPCSyncStateMessage;
     "command-result": IPCCommandResultMessage;
     "ffmpeg-path-update": IPCFFMPEGPathUpdateMessage;
