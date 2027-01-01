@@ -1,5 +1,6 @@
 import React, { memo, type ChangeEvent } from 'react';
 import type { OutputFormat, ScalePreset, SubtitleBurnTrackSummary, VideoCodec } from '../../../src/types';
+import { startFFmpegDownload } from '../ffmpeg/ffmpeg-setup-actions';
 import { commitSetting } from '../state/commit-setting';
 import type { SidebarDispatch } from '../state/sidebar-state';
 
@@ -10,16 +11,28 @@ interface SubtitleBurnSettingsProps {
   useCrop: boolean;
   burnSubtitles: boolean;
   subtitleTrack: SubtitleBurnTrackSummary | null;
+  ffmpegCanBurnSubtitles: boolean | null;
+  isDownloadingFFmpeg: boolean;
+  ffmpegSetupPrompted: boolean;
   dispatch: SidebarDispatch;
 }
 
-/** The "Burn subtitles" option with its track status, and the warnings that apply to Stream Copy. */
+/**
+ * The "Burn subtitles" option with its track status, the offer to download an FFmpeg that
+ * can do it when the chosen one can't, and the warnings that apply to Stream Copy.
+ */
 export const SubtitleBurnSettings = memo(function SubtitleBurnSettings(props: SubtitleBurnSettingsProps) {
   const { outputFormat, codec, scalePreset, useCrop, burnSubtitles, subtitleTrack, dispatch } = props;
   const isStreamCopyExport = codec === 'copy' && outputFormat !== 'gif' && outputFormat !== 'webm';
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     commitSetting(dispatch, 'set-burn-subtitles', { burnSubtitles: e.target.checked });
+  };
+
+  const handleDownloadFFmpeg = () => {
+    // FFmpeg Settings shows the download's progress.
+    dispatch({ type: 'update', changes: { isFFMPEGSectionCollapsed: false } });
+    startFFmpegDownload(dispatch, { fromSetupCard: false, ffmpegSetupPrompted: props.ffmpegSetupPrompted });
   };
 
   return (
@@ -50,6 +63,18 @@ export const SubtitleBurnSettings = memo(function SubtitleBurnSettings(props: Su
           </div>
         ) : null}
       </div>
+
+      {burnSubtitles && props.ffmpegCanBurnSubtitles === false ? (
+        <div className="warning-banner" role="alert">
+          <p>
+            Your FFmpeg can&apos;t burn in subtitles: it was built without the subtitles filter. The Evermeet version
+            can. Downloading it replaces the path in FFmpeg Settings.
+          </p>
+          <button type="button" className="action-btn" onClick={handleDownloadFFmpeg} disabled={props.isDownloadingFFmpeg}>
+            {props.isDownloadingFFmpeg ? 'Downloading...' : 'Download FFmpeg'}
+          </button>
+        </div>
+      ) : null}
 
       {burnSubtitles && isStreamCopyExport ? (
         <div className="warning-banner" role="alert">

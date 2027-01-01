@@ -11,6 +11,7 @@ import type {
   IPCFFMPEGTestResultMessage,
   IPCSegmentsUpdateMessage,
   IPCSidebarPageViewMessage,
+  IPCSubtitleBurnSupportMessage,
   IPCSyncStateMessage,
   IPCUpdateMessage,
   OutputFormat,
@@ -75,6 +76,8 @@ export interface SidebarState {
   gifMaxDimension: number;
   webmTargetSizeKb: number;
   burnSubtitles: boolean;
+  /** Whether the chosen FFmpeg can burn subtitles; null until the backend has checked. */
+  ffmpegCanBurnSubtitles: boolean | null;
   subtitleTrack: SubtitleBurnTrackSummary | null;
   outputDir: string;
   inputFileUrl: string;
@@ -134,6 +137,7 @@ export const INITIAL_SIDEBAR_STATE: SidebarState = {
   gifMaxDimension: 540,
   webmTargetSizeKb: 4000,
   burnSubtitles: false,
+  ffmpegCanBurnSubtitles: null,
   subtitleTrack: null,
   outputDir: '',
   inputFileUrl: '',
@@ -175,6 +179,7 @@ export type SidebarAction =
   | { type: 'video-update'; data: IPCUpdateMessage }
   | { type: 'crop-update'; data: IPCCropUpdateMessage }
   | { type: 'ffmpeg-path-update'; data: IPCFFMPEGPathUpdateMessage }
+  | { type: 'subtitle-burn-support'; data: IPCSubtitleBurnSupportMessage }
   | { type: 'command-result'; data: IPCCommandResultMessage }
   | { type: 'ffmpeg-progress'; data: IPCFFMPEGProgressMessage }
   | { type: 'ffmpeg-result'; data: IPCFFMPEGResultMessage }
@@ -231,6 +236,7 @@ function syncStateChanges(state: SidebarState, data: IPCSyncStateMessage): Parti
   if (typeof data.webmTargetSizeKb === 'number') changes.webmTargetSizeKb = data.webmTargetSizeKb;
   if (data.tlsVerify !== undefined) changes.tlsVerify = data.tlsVerify;
   if (typeof data.burnSubtitles === 'boolean') changes.burnSubtitles = data.burnSubtitles;
+  if (data.ffmpegCanBurnSubtitles !== undefined) changes.ffmpegCanBurnSubtitles = data.ffmpegCanBurnSubtitles;
   if (data.subtitleTrack !== undefined) changes.subtitleTrack = data.subtitleTrack;
   if (data.inputFileUrl !== undefined) changes.inputFileUrl = data.inputFileUrl;
   if (data.outputDir !== undefined) changes.outputDir = data.outputDir;
@@ -303,6 +309,8 @@ export function sidebarReducer(state: SidebarState, action: SidebarAction): Side
       }
       return applyChanges(state, changes);
     }
+    case 'subtitle-burn-support':
+      return applyChanges(state, { ffmpegCanBurnSubtitles: action.data.ffmpegCanBurnSubtitles });
     case 'command-result':
       // The first command opens the panel. After that, the user's Show/Hide choice sticks.
       return applyChanges(

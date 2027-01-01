@@ -78,6 +78,9 @@ const App = () => {
         webmTargetSizeKb={state.webmTargetSizeKb}
         burnSubtitles={state.burnSubtitles}
         subtitleTrack={state.subtitleTrack}
+        ffmpegCanBurnSubtitles={state.ffmpegCanBurnSubtitles}
+        isDownloadingFFmpeg={isDownloadingFFmpeg}
+        ffmpegSetupPrompted={state.ffmpegSetupPrompted}
         useCrop={state.useCrop}
         dispatch={dispatch}
       />

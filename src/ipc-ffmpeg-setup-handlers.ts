@@ -8,7 +8,12 @@ import {
 } from "./plugin-preferences";
 import { onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
 import { describeCaughtError } from "./plugin-logger";
-import { PluginWindowContext, getActiveFFMPEGPath, postSidebarSyncState } from "./plugin-window-context";
+import {
+  PluginWindowContext,
+  getActiveFFMPEGPath,
+  postSidebarSyncState,
+  refreshSubtitleBurnSupport,
+} from "./plugin-window-context";
 
 const { core, file, utils } = iina;
 
@@ -25,6 +30,7 @@ export function initializeFFMPEGPathForWindow(ctx: PluginWindowContext): void {
       if (ctx.isWindowClosing || !path) return;
       ctx.discoveredFFMPEGPath = path;
       postToSidebar("ffmpeg-path-update", { path });
+      void refreshSubtitleBurnSupport(ctx);
     });
   }
 }
@@ -39,6 +45,7 @@ async function searchForFFMPEGBinaries(ctx: PluginWindowContext, fromSetup: bool
       autoSelected = paths[0];
       postToSidebar("ffmpeg-path-update", { path: paths[0] });
       postSidebarSyncState(ctx);
+      void refreshSubtitleBurnSupport(ctx);
     }
 
     postToSidebar("ffmpeg-paths-found", { paths, autoSelected, fromSetup });
@@ -93,6 +100,7 @@ async function downloadFFMPEGWithProgress(ctx: PluginWindowContext): Promise<voi
     });
     postToSidebar("ffmpeg-path-update", { path: result.path });
     postSidebarSyncState(ctx);
+    void refreshSubtitleBurnSupport(ctx);
     core.osd(`FFmpeg ${result.version || ""} ready`);
   } else {
     postToSidebar("ffmpeg-download-progress", {
@@ -114,6 +122,7 @@ export function registerFFMPEGSetupHandlers(ctx: PluginWindowContext): void {
       core.osd(`FFMPEG Path set successfully`);
       postToSidebar("ffmpeg-path-update", { path: trimmedPath, valid: true });
       postSidebarSyncState(ctx);
+      void refreshSubtitleBurnSupport(ctx);
     } else {
       core.osd(`Invalid FFMPEG path`);
       postToSidebar("ffmpeg-path-update", { path: getActiveFFMPEGPath(ctx), valid: false });

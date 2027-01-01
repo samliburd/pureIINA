@@ -17,6 +17,7 @@ import {
   broadcastClipboardCommand,
   getActiveFFMPEGPath,
   postSidebarSyncState,
+  refreshSubtitleBurnSupport,
 } from "./plugin-window-context";
 import { SidebarToBackendMessages } from "./types";
 import { UserPrompts } from "./utils";
@@ -111,6 +112,7 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
     if (typeof data?.burnSubtitles !== "boolean") return;
     appState.burnSubtitles = data.burnSubtitles;
     broadcastClipboardCommand(ctx);
+    void refreshSubtitleBurnSupport(ctx);
   });
 
   onSidebarMessage("set-filename", (data) => {
@@ -128,7 +130,9 @@ export function registerExportSettingsHandlers(ctx: PluginWindowContext): void {
       core.osd("FFmpeg not found! Please set the path first.");
       return;
     }
-    void runFFMPEGExport(ctx.appState, ctx.videoProcessor.commandBuilder, ffmpegPath);
+    void runFFMPEGExport(ctx.appState, ctx.videoProcessor.commandBuilder, ffmpegPath, () =>
+      refreshSubtitleBurnSupport(ctx),
+    );
   });
 
   onSidebarMessage("reveal-output", async (data) => {

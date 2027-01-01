@@ -1,5 +1,6 @@
 import { totalTrimSeconds, trimRangeSeconds } from "./trim-segments";
 import { callFFMPEG } from "./ffmpeg-runner";
+import { MISSING_SUBTITLES_FILTER_ERROR } from "./ffmpeg-subtitle-support";
 import { describeCaughtError, logToConsoleAndOSD } from "./plugin-logger";
 import { postToSidebar } from "./plugin-ipc-bridge";
 import { AppState } from "./state";
@@ -16,12 +17,14 @@ function postExportFailure(message: string): void {
 /**
  * Runs the export for the current trim, crop and output settings and reports it to the sidebar:
  * `ffmpeg-progress` while FFmpeg runs, then (always) `ffmpeg-progress` null and `ffmpeg-result`.
+ * Refuses to start when subtitles are to be burned and `checkSubtitleBurnSupport` says this FFmpeg can't.
  * The only caller of `callFFMPEG`.
  */
 export async function runFFMPEGExport(
   state: AppState,
   commandBuilder: FFMPEGCommandBuilder,
   ffmpegPath: string,
+  checkSubtitleBurnSupport: () => Promise<boolean | null>,
 ): Promise<void> {
   const target = commandBuilder.prepareExecutionTarget();
   if (!target) return;
@@ -62,6 +65,12 @@ export async function runFFMPEGExport(
     }
 
     postToSidebar("ffmpeg-progress", { progress: 0 });
+
+    if (state.burnSubtitles && (await checkSubtitleBurnSupport()) === false) {
+      core.osd("This FFmpeg can't burn in subtitles");
+      postExportFailure(MISSING_SUBTITLES_FILTER_ERROR);
+      return;
+    }
 
     let lastOsdPct = -1;
     let maxReportedPct = 0;

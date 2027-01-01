@@ -1,7 +1,8 @@
 import pluginManifest from "../Info.json";
 import { MISSING_OUTPUT_DIRECTORY_ERROR } from "./command-builder";
 import { readFFMPEGPathPreference } from "./plugin-preferences";
-import { PluginWindowContext } from "./plugin-window-context";
+import { MISSING_SUBTITLES_FILTER_ERROR } from "./ffmpeg-subtitle-support";
+import { PluginWindowContext, getKnownSubtitleBurnSupport } from "./plugin-window-context";
 import { DiagnosticsSnapshot, FFMPEGPathSource } from "./types";
 import { getVideoTrackInfo } from "./video-info";
 
@@ -57,6 +58,7 @@ export function buildDiagnosticsSnapshot(ctx: PluginWindowContext): DiagnosticsS
   const problems = videoProcessor.commandBuilder.validate();
   if (!outputPath) problems.push(MISSING_OUTPUT_DIRECTORY_ERROR);
   if (!ffmpegPath) problems.push("No FFmpeg path is set");
+  if (appState.burnSubtitles && getKnownSubtitleBurnSupport(ctx) === false) problems.push(MISSING_SUBTITLES_FILTER_ERROR);
 
   return {
     versions: {

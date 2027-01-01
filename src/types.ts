@@ -142,6 +142,8 @@ export interface IPCSyncStateMessage extends IPCSegmentsUpdateMessage {
     tlsVerify?: boolean;
     ffmpegSetupPrompted?: boolean;
     burnSubtitles?: boolean;
+    /** Whether the chosen FFmpeg can burn subtitles; null until checked (only while the option is on). */
+    ffmpegCanBurnSubtitles?: boolean | null;
     /** Selected subtitle track, or null when subtitles are off. */
     subtitleTrack?: SubtitleBurnTrackSummary | null;
 }
@@ -186,6 +188,11 @@ export interface IPCRevealOutputMessage {
 
 export interface IPCSetFilenameMessage {
     filename: string;
+}
+
+/** Backend -> sidebar: whether the chosen FFmpeg can burn subtitles; null when unknown. */
+export interface IPCSubtitleBurnSupportMessage {
+    ffmpegCanBurnSubtitles: boolean | null;
 }
 
 export interface IPCSetBurnSubtitlesMessage {
@@ -382,6 +389,7 @@ export interface BackendToSidebarMessages {
     "sync-state": IPCSyncStateMessage;
     "command-result": IPCCommandResultMessage;
     "ffmpeg-path-update": IPCFFMPEGPathUpdateMessage;
+    "subtitle-burn-support": IPCSubtitleBurnSupportMessage;
     "ffmpeg-progress": IPCFFMPEGProgressMessage;
     "ffmpeg-result": IPCFFMPEGResultMessage;
     "ffmpeg-download-progress": IPCFFMPEGDownloadProgressMessage;

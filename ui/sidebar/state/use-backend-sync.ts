@@ -13,6 +13,7 @@ export function useBackendSync(dispatch: SidebarDispatch): void {
     onBackendMessage('segments-update', (data) => dispatch({ type: 'segments-update', data }));
     onBackendMessage('sync-state', (data) => dispatch({ type: 'sync-state', data }));
     onBackendMessage('ffmpeg-path-update', (data) => dispatch({ type: 'ffmpeg-path-update', data }));
+    onBackendMessage('subtitle-burn-support', (data) => dispatch({ type: 'subtitle-burn-support', data }));
     onBackendMessage('crop-update', (data) => dispatch({ type: 'crop-update', data }));
     onBackendMessage('command-result', (data) => dispatch({ type: 'command-result', data }));
     onBackendMessage('ffmpeg-progress', (data) => dispatch({ type: 'ffmpeg-progress', data }));

@@ -1,5 +1,6 @@
 import { AppState } from "./state";
 import { VideoProcessor } from "./processor";
+import { ffmpegSupportsSubtitleBurn } from "./ffmpeg-subtitle-support";
 import { formatCropString } from "./crop-geometry";
 import { getVideoTrackInfo } from "./video-info";
 import { summarizeSubtitleTrack } from "./subtitle-burn";
@@ -20,6 +21,8 @@ export interface PluginWindowContext {
   isWindowClosing: boolean;
   /** FFmpeg auto-discovered in this window; not saved, so only used when no path preference exists. */
   discoveredFFMPEGPath: string | null;
+  /** Last check of whether an FFmpeg can burn subtitles, and which binary it was for. */
+  subtitleBurnSupport: { ffmpegPath: string; isSupported: boolean | null } | null;
   /** Updates the "Toggle Crop Mode" menu tick; replaced by registerPluginMenuItems. */
   syncCropMenuItem: () => void;
 }
@@ -32,6 +35,7 @@ export function createPluginWindowContext(): PluginWindowContext {
     videoProcessor: new VideoProcessor(appState),
     isWindowClosing: false,
     discoveredFFMPEGPath: null,
+    subtitleBurnSupport: null,
     syncCropMenuItem: () => {},
   };
 }
@@ -42,6 +46,27 @@ export function createPluginWindowContext(): PluginWindowContext {
  */
 export function getActiveFFMPEGPath(ctx: PluginWindowContext): string | null {
   return readFFMPEGPathPreference() ?? ctx.discoveredFFMPEGPath;
+}
+
+/** The last check's answer, if it was for the FFmpeg in use now; otherwise null (unknown). */
+export function getKnownSubtitleBurnSupport(ctx: PluginWindowContext): boolean | null {
+  const support = ctx.subtitleBurnSupport;
+  return support && support.ffmpegPath === getActiveFFMPEGPath(ctx) ? support.isSupported : null;
+}
+
+/**
+ * While Burn subtitles is on, checks that the FFmpeg in use can do it and tells the sidebar, which
+ * warns when it can't. Call it when the option is turned on, the FFmpeg changes, or before an export.
+ */
+export async function refreshSubtitleBurnSupport(ctx: PluginWindowContext): Promise<boolean | null> {
+  const ffmpegPath = getActiveFFMPEGPath(ctx);
+  if (!ctx.appState.burnSubtitles || !ffmpegPath) return null;
+  const isSupported = await ffmpegSupportsSubtitleBurn(ffmpegPath);
+  // The user may have chosen another FFmpeg meanwhile, which starts its own check.
+  if (ctx.isWindowClosing || ffmpegPath !== getActiveFFMPEGPath(ctx)) return isSupported;
+  ctx.subtitleBurnSupport = { ffmpegPath, isSupported };
+  postToSidebar("subtitle-burn-support", { ffmpegCanBurnSubtitles: isSupported });
+  return isSupported;
 }
 
 /**
@@ -138,6 +163,7 @@ export function buildSidebarSyncState(ctx: PluginWindowContext): IPCSyncStateMes
     tlsVerify: appState.tlsVerify,
     ffmpegSetupPrompted: isFFMPEGSetupPrompted(),
     burnSubtitles: appState.burnSubtitles,
+    ffmpegCanBurnSubtitles: getKnownSubtitleBurnSupport(ctx),
     subtitleTrack: summarizeSubtitleTrack(appState.getSelectedSubtitleTrack()),
   };
 }

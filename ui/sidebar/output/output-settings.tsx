@@ -28,6 +28,9 @@ interface OutputSettingsProps {
   webmTargetSizeKb: number;
   burnSubtitles: boolean;
   subtitleTrack: SubtitleBurnTrackSummary | null;
+  ffmpegCanBurnSubtitles: boolean | null;
+  isDownloadingFFmpeg: boolean;
+  ffmpegSetupPrompted: boolean;
   useCrop: boolean;
   dispatch: SidebarDispatch;
 }
@@ -107,6 +110,9 @@ export const OutputSettings = memo(function OutputSettings(props: OutputSettings
         useCrop={props.useCrop}
         burnSubtitles={props.burnSubtitles}
         subtitleTrack={props.subtitleTrack}
+        ffmpegCanBurnSubtitles={props.ffmpegCanBurnSubtitles}
+        isDownloadingFFmpeg={props.isDownloadingFFmpeg}
+        ffmpegSetupPrompted={props.ffmpegSetupPrompted}
         dispatch={dispatch}
       />
     </>
