@@ -236,6 +236,10 @@ export interface IPCFFMPEGDownloadProgressMessage {
     totalSteps?: number;
     done?: boolean;
     error?: boolean;
+    /** This step belongs to an update check, which shares the download's progress log. */
+    isUpdateCheck?: boolean;
+    /** The newer release an update check found, which the sidebar offers to download. */
+    updateVersion?: string;
 }
 
 export interface IPCFFMPEGPathsFoundMessage {
@@ -375,6 +379,7 @@ export interface SidebarToBackendMessages {
     "test-ffmpeg": IPCTestFFMPEGMessage;
     "dismiss-ffmpeg-setup": EmptyIPCMessage;
     "download-ffmpeg": EmptyIPCMessage;
+    "check-ffmpeg-update": EmptyIPCMessage;
     "request-diagnostics": EmptyIPCMessage;
     "open-standalone-window": EmptyIPCMessage;
     "open-sidebar": EmptyIPCMessage;

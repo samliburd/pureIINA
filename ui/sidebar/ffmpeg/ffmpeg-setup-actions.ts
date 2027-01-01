@@ -46,3 +46,15 @@ export function startFFmpegDownload(
   });
   postToBackend('download-ffmpeg', {});
 }
+
+/** Checks the Evermeet FFmpeg for updates, showing its steps where a download shows them. */
+export function startFFmpegUpdateCheck(dispatch: SidebarDispatch): void {
+  const firstStep: IPCFFMPEGDownloadProgressMessage = {
+    status: 'Reading the installed FFmpeg version...',
+    step: 0,
+    totalSteps: 2,
+    isUpdateCheck: true,
+  };
+  dispatch({ type: 'update', changes: { downloadProgress: firstStep, downloadSteps: [firstStep] } });
+  postToBackend('check-ffmpeg-update', {});
+}

@@ -6,6 +6,8 @@ import {
   readFFMPEGPathPreference,
   saveFFMPEGPathPreference,
 } from "./plugin-preferences";
+import { checkEvermeetFFMPEGUpdate } from "./ffmpeg-update-check";
+import { IPCFFMPEGDownloadProgressMessage } from "./types";
 import { onSidebarMessage, postToSidebar } from "./plugin-ipc-bridge";
 import { describeCaughtError } from "./plugin-logger";
 import {
@@ -85,6 +87,7 @@ async function testFFMPEGBinary(ctx: PluginWindowContext, requestedPath: string 
 
 /** Downloads, PGP-verifies and installs Evermeet FFmpeg, streaming step progress to the sidebar. */
 async function downloadFFMPEGWithProgress(ctx: PluginWindowContext): Promise<void> {
+  ctx.ffmpegSetupTaskId++;
   const result = await downloadAndVerifyEvermeetFFMPEG((status, step, totalSteps) => {
     postToSidebar("ffmpeg-download-progress", { status, step, totalSteps });
   });
@@ -112,8 +115,30 @@ async function downloadFFMPEGWithProgress(ctx: PluginWindowContext): Promise<voi
 }
 
 /**
+ * Checks whether the Evermeet FFmpeg in use is out of date. Reports on the download's channel so
+ * both share one progress log, and stops reporting if a download starts meanwhile.
+ */
+async function checkForFFMPEGUpdate(ctx: PluginWindowContext): Promise<void> {
+  const taskId = ++ctx.ffmpegSetupTaskId;
+  const post = (step: IPCFFMPEGDownloadProgressMessage) => {
+    if (ctx.isWindowClosing || taskId !== ctx.ffmpegSetupTaskId) return;
+    postToSidebar("ffmpeg-download-progress", { ...step, totalSteps: 2, isUpdateCheck: true });
+  };
+  try {
+    const ffmpegPath = getActiveFFMPEGPath(ctx);
+    if (!ffmpegPath) throw new Error("No FFmpeg path is set");
+    const { message, updateVersion } = await checkEvermeetFFMPEGUpdate(ffmpegPath, (status, step) =>
+      post({ status, step }),
+    );
+    post({ status: message, step: 2, done: true, ...(updateVersion ? { updateVersion } : {}) });
+  } catch (error) {
+    post({ status: `Update check failed: ${describeCaughtError(error)}`, done: true, error: true });
+  }
+}
+
+/**
  * Registers sidebar handlers for FFmpeg setup: entering a path, searching, testing,
- * downloading the verified Evermeet build, and dismissing the first-run setup card.
+ * downloading the verified Evermeet build, checking it for updates, and dismissing the first-run setup card.
  */
 export function registerFFMPEGSetupHandlers(ctx: PluginWindowContext): void {
   onSidebarMessage("set-ffmpeg-path", (data) => {
@@ -133,6 +158,7 @@ export function registerFFMPEGSetupHandlers(ctx: PluginWindowContext): void {
   onSidebarMessage("search-ffmpeg-setup", () => searchForFFMPEGBinaries(ctx, true));
   onSidebarMessage("test-ffmpeg", (data) => testFFMPEGBinary(ctx, data?.path));
   onSidebarMessage("download-ffmpeg", () => downloadFFMPEGWithProgress(ctx));
+  onSidebarMessage("check-ffmpeg-update", () => checkForFFMPEGUpdate(ctx));
 
   onSidebarMessage("dismiss-ffmpeg-setup", () => {
     markFFMPEGSetupPrompted();

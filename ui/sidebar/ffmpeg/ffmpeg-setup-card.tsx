@@ -82,7 +82,7 @@ export const FFmpegSetupCard = memo(function FFmpegSetupCard(props: FFmpegSetupC
       {setupSearchMessage && (
         <div className="setup-status">{setupSearchMessage}</div>
       )}
-      <DownloadProgress downloadProgress={downloadProgress} downloadSteps={downloadSteps} />
+      <DownloadProgress downloadProgress={downloadProgress} downloadSteps={downloadSteps} onUpdate={handleDownloadFFmpeg} />
     </div>
   );
 });

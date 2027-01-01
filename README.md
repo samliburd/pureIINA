@@ -199,6 +199,7 @@ Open IINA's **Settings > Plugins** and select **pureIINA** to set the FFmpeg pat
 1. Open the collapsible **FFmpeg Settings** section in the sidebar.
 2. If FFmpeg is already installed on your Mac, click **Find ffmpeg**. The plugin checks common direct locations (`/opt/homebrew/bin/ffmpeg`, `/usr/local/bin/ffmpeg`, `~/.local/bin/ffmpeg`, `~/bin/ffmpeg`, `/opt/local/bin/ffmpeg`, `@data/bin/ffmpeg`) and falls back to searching your login shell `PATH`.
 3. If no installation is detected, click **Download ffmpeg**. The plugin downloads the official static macOS build and detached `.sig` from `evermeet.cx`, verifies the OpenPGP signature against Evermeet's public key (`0x476C4B611A660874`), extracts it to `@data/bin/ffmpeg`, clears macOS quarantine (`xattr -cr`), sets executable permissions, and persists it automatically.
+4. To update it later, click **Check for updates** in FFmpeg Settings. If Evermeet has a newer release, click **Update** to download and verify it the same way. FFmpeg from elsewhere, such as Homebrew, is updated where you got it.
 
 ---
 

@@ -21,6 +21,8 @@ export interface PluginWindowContext {
   isWindowClosing: boolean;
   /** FFmpeg auto-discovered in this window; not saved, so only used when no path preference exists. */
   discoveredFFMPEGPath: string | null;
+  /** Changes when an FFmpeg download or update check starts, so an overtaken check stops reporting. */
+  ffmpegSetupTaskId: number;
   /** Last check of whether an FFmpeg can burn subtitles, and which binary it was for. */
   subtitleBurnSupport: { ffmpegPath: string; isSupported: boolean | null } | null;
   /** Updates the "Toggle Crop Mode" menu tick; replaced by registerPluginMenuItems. */
@@ -35,6 +37,7 @@ export function createPluginWindowContext(): PluginWindowContext {
     videoProcessor: new VideoProcessor(appState),
     isWindowClosing: false,
     discoveredFFMPEGPath: null,
+    ffmpegSetupTaskId: 0,
     subtitleBurnSupport: null,
     syncCropMenuItem: () => {},
   };

@@ -4,10 +4,15 @@ import type { IPCFFMPEGDownloadProgressMessage } from '../../../src/types';
 interface DownloadProgressProps {
   downloadProgress: IPCFFMPEGDownloadProgressMessage | null;
   downloadSteps: IPCFFMPEGDownloadProgressMessage[];
+  /** Downloads the release that an update check found. */
+  onUpdate: () => void;
 }
 
-/** The Evermeet download's progress bar and step log (shown in the setup card or FFmpeg Settings). */
-export const DownloadProgress = memo(function DownloadProgress({ downloadProgress, downloadSteps }: DownloadProgressProps) {
+/**
+ * The progress bar and step log for an Evermeet download or update check (shown in the setup card
+ * or FFmpeg Settings). When the check finds a newer release, offers to download it.
+ */
+export const DownloadProgress = memo(function DownloadProgress({ downloadProgress, downloadSteps, onUpdate }: DownloadProgressProps) {
   if (!downloadProgress) return null;
   const isComplete = Boolean(downloadProgress.done && !downloadProgress.error);
   return (
@@ -41,6 +46,11 @@ export const DownloadProgress = memo(function DownloadProgress({ downloadProgres
           );
         })}
       </ul>
+      {downloadProgress.updateVersion && (
+        <button type="button" className="action-btn" onClick={onUpdate} title="Download and PGP-verify the new FFmpeg release from Evermeet">
+          Update to {downloadProgress.updateVersion}
+        </button>
+      )}
     </div>
   );
 });

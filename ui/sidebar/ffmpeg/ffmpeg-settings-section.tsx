@@ -2,7 +2,7 @@ import React, { memo, type ChangeEvent, type FocusEvent, type KeyboardEvent } fr
 import type { IPCFFMPEGDownloadProgressMessage, IPCFFMPEGTestResultMessage } from '../../../src/types';
 import { postToBackend } from '../../shared/webview-ipc';
 import { DownloadProgress } from './download-progress';
-import { startFFmpegDownload } from './ffmpeg-setup-actions';
+import { startFFmpegDownload, startFFmpegUpdateCheck } from './ffmpeg-setup-actions';
 import type { FFmpegPathStatus, SidebarDispatch } from '../state/sidebar-state';
 
 interface FFmpegSettingsSectionProps {
@@ -12,6 +12,7 @@ interface FFmpegSettingsSectionProps {
   ffmpegSetupPrompted: boolean;
   isSearchingFFmpeg: boolean;
   isDownloadingFFmpeg: boolean;
+  isCheckingFFmpegUpdate: boolean;
   /** False while the setup card is open, which shows the download log itself. */
   showDownloadProgress: boolean;
   downloadProgress: IPCFFMPEGDownloadProgressMessage | null;
@@ -34,6 +35,7 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
     ffmpegSetupPrompted,
     isSearchingFFmpeg,
     isDownloadingFFmpeg,
+    isCheckingFFmpegUpdate,
     showDownloadProgress,
     downloadProgress,
     downloadSteps,
@@ -44,6 +46,8 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
     tlsVerify,
     dispatch,
   } = props;
+
+  const isBusy = isDownloadingFFmpeg || isSearchingFFmpeg || isCheckingFFmpegUpdate;
 
   const handleToggleSection = () => {
     dispatch({ type: 'update', changes: { isFFMPEGSectionCollapsed: !isFFMPEGSectionCollapsed } });
@@ -74,7 +78,15 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
   const handleDownloadFFmpeg = () => startFFmpegDownload(dispatch, { fromSetupCard: false, ffmpegSetupPrompted });
 
   const handleSelectFoundFFmpegPath = (selectedPath: string) => {
-    dispatch({ type: 'update', changes: { ffmpegPath: selectedPath, ffmpegTestResult: null } });
+    dispatch({
+      type: 'update',
+      changes: {
+        ffmpegPath: selectedPath,
+        ffmpegTestResult: null,
+        // An update check's answer was about the previous FFmpeg.
+        ...(downloadProgress?.isUpdateCheck ? { downloadProgress: null, downloadSteps: [] } : {}),
+      },
+    });
     postToBackend('set-ffmpeg-path', { path: selectedPath });
   };
 
@@ -143,7 +155,7 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
                 e.preventDefault();
                 handleFindFFmpeg();
               }}
-              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
+              disabled={isBusy}
               className="action-btn"
               aria-label="Find FFmpeg binaries on this Mac"
               title="Search common paths for FFmpeg"
@@ -156,7 +168,7 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
                 e.preventDefault();
                 handleDownloadFFmpeg();
               }}
-              disabled={isDownloadingFFmpeg || isSearchingFFmpeg}
+              disabled={isBusy}
               className="action-btn"
               aria-label="Download FFmpeg from Evermeet"
               title="Download and PGP-verify FFmpeg into @data/bin"
@@ -164,7 +176,18 @@ export const FFmpegSettingsSection = memo(function FFmpegSettingsSection(props: 
               {isDownloadingFFmpeg ? 'Downloading...' : 'Download ffmpeg'}
             </button>
           </div>
-          {showDownloadProgress && <DownloadProgress downloadProgress={downloadProgress} downloadSteps={downloadSteps} />}
+          <div className="button-row ffmpeg-actions">
+            <button
+              type="button"
+              onClick={() => startFFmpegUpdateCheck(dispatch)}
+              disabled={isBusy || !ffmpegPath.trim()}
+              className="action-btn"
+              title="See whether Evermeet has a newer FFmpeg release than yours"
+            >
+              {isCheckingFFmpegUpdate ? 'Checking...' : 'Check for updates'}
+            </button>
+          </div>
+          {showDownloadProgress && <DownloadProgress downloadProgress={downloadProgress} downloadSteps={downloadSteps} onUpdate={handleDownloadFFmpeg} />}
           {foundFFMPEGPaths && (
             <div className="found-paths-box">
               {foundFFMPEGPaths.length > 0 ? (

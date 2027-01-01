@@ -23,7 +23,9 @@ const App = () => {
   const [state, dispatch] = useReducer(sidebarReducer, INITIAL_SIDEBAR_STATE);
   useBackendSync(dispatch);
 
-  const isDownloadingFFmpeg = Boolean(state.downloadProgress && !state.downloadProgress.done);
+  const isFFmpegTaskRunning = Boolean(state.downloadProgress && !state.downloadProgress.done);
+  const isCheckingFFmpegUpdate = isFFmpegTaskRunning && Boolean(state.downloadProgress?.isUpdateCheck);
+  const isDownloadingFFmpeg = isFFmpegTaskRunning && !isCheckingFFmpegUpdate;
   const inputUrl = state.inputFileUrl.toLowerCase();
   const isNetworkInput = inputUrl.startsWith('http://') || inputUrl.startsWith('https://');
 
@@ -92,6 +94,7 @@ const App = () => {
         ffmpegSetupPrompted={state.ffmpegSetupPrompted}
         isSearchingFFmpeg={state.isSearchingFFmpeg}
         isDownloadingFFmpeg={isDownloadingFFmpeg}
+        isCheckingFFmpegUpdate={isCheckingFFmpegUpdate}
         showDownloadProgress={state.ffmpegSetupPrompted && !state.keepSetupCardOpen}
         downloadProgress={state.downloadProgress}
         downloadSteps={state.downloadSteps}
